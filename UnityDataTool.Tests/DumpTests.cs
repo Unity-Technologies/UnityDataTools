@@ -37,38 +37,18 @@ public class DumpTests
     [Test]
     public async Task Dump_Stdout_DefaultArgs_ContainsExternalReferences()
     {
-        using var sw = new StringWriter();
-        var currentOut = Console.Out;
-        try
-        {
-            Console.SetOut(sw);
-            Assert.AreEqual(0, await Program.Main(new string[] { "dump", m_SerializedFilePath, "--stdout" }));
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-        }
-
-        var output = sw.ToString();
+        var commandArgs = new string[] { "dump", m_SerializedFilePath, "--stdout" };
+        var (exitCode, output) = await ConsoleTestHelper.RunCapturingStdOut(commandArgs);
+        Assert.AreEqual(0, exitCode);
         Assert.That(output, Does.Contain("External References"));
     }
 
     [Test]
     public async Task Dump_Stdout_FilterByObjectId_DumpsGameObject()
     {
-        using var sw = new StringWriter();
-        var currentOut = Console.Out;
-        try
-        {
-            Console.SetOut(sw);
-            Assert.AreEqual(0, await Program.Main(new string[] { "dump", m_SerializedFilePath, "--stdout", "-i", "1" }));
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-        }
-
-        var output = sw.ToString();
+        var commandArgs = new string[] { "dump", m_SerializedFilePath, "--stdout", "-i", "1" };
+        var (exitCode, output) = await ConsoleTestHelper.RunCapturingStdOut(commandArgs);
+        Assert.AreEqual(0, exitCode);
         Assert.That(output, Does.Contain("ID: 1 (ClassID: 1) GameObject"));
         Assert.That(output, Does.Contain("m_Name (string) RefHolder"));
     }
@@ -76,19 +56,9 @@ public class DumpTests
     [Test]
     public async Task Dump_Stdout_FilterByObjectId_DumpsRenderSettings()
     {
-        using var sw = new StringWriter();
-        var currentOut = Console.Out;
-        try
-        {
-            Console.SetOut(sw);
-            Assert.AreEqual(0, await Program.Main(new string[] { "dump", m_SerializedFilePath, "--stdout", "-i", "3" }));
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-        }
-
-        var output = sw.ToString();
+        var commandArgs = new string[] { "dump", m_SerializedFilePath, "--stdout", "-i", "3" };
+        var (exitCode, output) = await ConsoleTestHelper.RunCapturingStdOut(commandArgs);
+        Assert.AreEqual(0, exitCode);
         Assert.That(output, Does.Contain("(ClassID: 104)"));
         Assert.That(output, Does.Contain("m_FogColor (ColorRGBA)"));
     }
@@ -96,38 +66,18 @@ public class DumpTests
     [Test]
     public async Task Dump_Stdout_FilterByObjectId_DoesNotIncludeExternalReferences()
     {
-        using var sw = new StringWriter();
-        var currentOut = Console.Out;
-        try
-        {
-            Console.SetOut(sw);
-            Assert.AreEqual(0, await Program.Main(new string[] { "dump", m_SerializedFilePath, "--stdout", "-i", "1" }));
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-        }
-
-        var output = sw.ToString();
+        var commandArgs = new string[] { "dump", m_SerializedFilePath, "--stdout", "-i", "1" };
+        var (exitCode, output) = await ConsoleTestHelper.RunCapturingStdOut(commandArgs);
+        Assert.AreEqual(0, exitCode);
         Assert.That(output, Does.Not.Contain("External References"));
     }
 
     [Test]
     public async Task Dump_Stdout_FilterByType_DoesNotIncludeExternalReferences()
     {
-        using var sw = new StringWriter();
-        var currentOut = Console.Out;
-        try
-        {
-            Console.SetOut(sw);
-            Assert.AreEqual(0, await Program.Main(new string[] { "dump", m_SerializedFilePath, "--stdout", "-t", "RenderSettings" }));
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-        }
-
-        var output = sw.ToString();
+        var commandArgs = new string[] { "dump", m_SerializedFilePath, "--stdout", "-t", "RenderSettings" };
+        var (exitCode, output) = await ConsoleTestHelper.RunCapturingStdOut(commandArgs);
+        Assert.AreEqual(0, exitCode);
         Assert.That(output, Does.Contain("(ClassID: 104)"));
         Assert.That(output, Does.Not.Contain("External References"));
     }
@@ -135,45 +85,18 @@ public class DumpTests
     [Test]
     public async Task Dump_Stdout_WithOutputPath_ReturnsError()
     {
-        using var swOut = new StringWriter();
-        using var swErr = new StringWriter();
-        var currentOut = Console.Out;
-        var currentErr = Console.Error;
-        try
-        {
-            Console.SetOut(swOut);
-            Console.SetError(swErr);
-            Assert.AreNotEqual(0, await Program.Main(new string[] { "dump", m_SerializedFilePath, "--stdout", "-o", m_TestDataFolder }));
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-            Console.SetError(currentErr);
-        }
-
-        Assert.That(swErr.ToString(), Does.Contain("--stdout and -o/--output-path are mutually exclusive."));
+        var commandArgs = new string[] { "dump", m_SerializedFilePath, "--stdout", "-o", m_TestDataFolder };
+        var (exitCode, _, stdErr) = await ConsoleTestHelper.RunCapturingOutput(commandArgs);
+        Assert.AreNotEqual(0, exitCode);
+        Assert.That(stdErr, Does.Contain("--stdout and -o/--output-path are mutually exclusive."));
     }
 
     [Test]
     public async Task Dump_Stdout_MultipleSerializedFilesArchive_Refused()
     {
-        using var swOut = new StringWriter();
-        using var swErr = new StringWriter();
-        var currentOut = Console.Out;
-        var currentErr = Console.Error;
-        try
-        {
-            Console.SetOut(swOut);
-            Console.SetError(swErr);
-            Assert.AreNotEqual(0, await Program.Main(new string[] { "dump", m_MultiSerializedFileArchivePath, "--stdout", "-t", "MonoBehaviour" }));
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-            Console.SetError(currentErr);
-        }
-
-        var err = swErr.ToString();
+        var commandArgs = new string[] { "dump", m_MultiSerializedFileArchivePath, "--stdout", "-t", "MonoBehaviour" };
+        var (exitCode, _, err) = await ConsoleTestHelper.RunCapturingOutput(commandArgs);
+        Assert.AreNotEqual(0, exitCode);
         Assert.That(err, Does.Contain("The archive contains 5 SerializedFiles. Choose one with --entry"));
         Assert.That(err, Does.Contain("  Resources/unity_builtin_extra"));
     }
@@ -181,19 +104,10 @@ public class DumpTests
     [Test]
     public async Task Dump_Stdout_Entry_DumpsChosenSerializedFile()
     {
-        using var sw = new StringWriter();
-        var currentOut = Console.Out;
-        try
-        {
-            Console.SetOut(sw);
-            Assert.AreEqual(0, await Program.Main(new string[] { "dump", m_SceneBundlePath, "--stdout", "--entry", "BuildPlayer-SampleScene", "-t", "GameObject" }));
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-        }
-
-        Assert.That(sw.ToString(), Does.Contain("(ClassID: 1) GameObject"));
+        var commandArgs = new string[] { "dump", m_SceneBundlePath, "--stdout", "--entry", "BuildPlayer-SampleScene", "-t", "GameObject" };
+        var (exitCode, stdOut) = await ConsoleTestHelper.RunCapturingStdOut(commandArgs);
+        Assert.AreEqual(0, exitCode);
+        Assert.That(stdOut, Does.Contain("(ClassID: 1) GameObject"));
     }
 
     [Test]
@@ -219,82 +133,38 @@ public class DumpTests
     [Test]
     public async Task Dump_Entry_OnPlainSerializedFile_Fails()
     {
-        using var swErr = new StringWriter();
-        var currentErr = Console.Error;
-        try
-        {
-            Console.SetError(swErr);
-            Assert.AreNotEqual(0, await Program.Main(new string[] { "dump", m_SerializedFilePath, "--stdout", "-e", "level0" }));
-        }
-        finally
-        {
-            Console.SetError(currentErr);
-        }
-
-        Assert.That(swErr.ToString(), Does.Contain("--entry can only be used with a Unity Archive"));
+        var commandArgs = new string[] { "dump", m_SerializedFilePath, "--stdout", "-e", "level0" };
+        var (exitCode, stdErr) = await ConsoleTestHelper.RunCapturingStdErr(commandArgs);
+        Assert.AreNotEqual(0, exitCode);
+        Assert.That(stdErr, Does.Contain("--entry can only be used with a Unity Archive"));
     }
 
     [Test]
     public async Task Dump_Stdout_FilterByObjectId_NotFound_PrintsNotFoundMessage()
     {
-        using var sw = new StringWriter();
-        var currentOut = Console.Out;
-        try
-        {
-            Console.SetOut(sw);
-            Assert.AreEqual(0, await Program.Main(new string[] { "dump", m_SerializedFilePath, "--stdout", "-i", "99999999" }));
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-        }
-
-        var output = sw.ToString();
+        var commandArgs = new string[] { "dump", m_SerializedFilePath, "--stdout", "-i", "99999999" };
+        var (exitCode, output) = await ConsoleTestHelper.RunCapturingStdOut(commandArgs);
+        Assert.AreEqual(0, exitCode);
         Assert.That(output, Does.Contain("Object with ID 99999999 not found."));
     }
 
     [Test]
     public async Task Dump_Stdout_InvalidFileType_Fails()
     {
-        using var swOut = new StringWriter();
-        using var swErr = new StringWriter();
-        var currentOut = Console.Out;
-        var currentErr = Console.Error;
-        try
-        {
-            Console.SetOut(swOut);
-            Console.SetError(swErr);
-            Assert.AreNotEqual(0, await Program.Main(new string[] { "dump", m_ResourceFilePath, "--stdout" }));
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-            Console.SetError(currentErr);
-        }
-
-        Assert.That(swErr.ToString(), Does.Contain("does not appear to be a valid Unity SerializedFile or Unity Archive"));
+        var commandArgs = new string[] { "dump", m_ResourceFilePath, "--stdout" };
+        var (exitCode, _, stdErr) = await ConsoleTestHelper.RunCapturingOutput(commandArgs);
+        Assert.AreNotEqual(0, exitCode);
+        Assert.That(stdErr, Does.Contain("does not appear to be a valid Unity SerializedFile or Unity Archive"));
     }
 
     [Test]
     public async Task Dump_NoTypeTreeSerializedFile_ReportsMissingTypeTreesWithoutCrashing()
     {
-        using var swOut = new StringWriter();
-        using var swErr = new StringWriter();
-        var currentOut = Console.Out;
-        var currentErr = Console.Error;
-        try
-        {
-            Console.SetOut(swOut);
-            Console.SetError(swErr);
-            Assert.AreNotEqual(0, await Program.Main(new string[] { "dump", m_NoTypeTreeSerializedFilePath, "--stdout" }));
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-            Console.SetError(currentErr);
-        }
+        var commandArgs = new string[] { "dump", m_NoTypeTreeSerializedFilePath, "--stdout" };
+        var (exitCode, stdOut, stdErr) = await ConsoleTestHelper.RunCapturingOutput(commandArgs);
+        Assert.AreNotEqual(0, exitCode);
 
-        var output = swOut.ToString() + swErr.ToString();
+        var output = stdOut + stdErr;
         Assert.That(output, Does.Contain("has no TypeTrees"), "Expected a clear missing-TypeTrees message");
         Assert.That(output, Does.Not.Contain("SerializedFileOpenException"), "Should not leak an exception/stack trace");
     }
@@ -302,23 +172,11 @@ public class DumpTests
     [Test]
     public async Task Dump_NoTypeTreeArchive_ReportsMissingTypeTreesWithoutCrashing()
     {
-        using var swOut = new StringWriter();
-        using var swErr = new StringWriter();
-        var currentOut = Console.Out;
-        var currentErr = Console.Error;
-        try
-        {
-            Console.SetOut(swOut);
-            Console.SetError(swErr);
-            Assert.AreNotEqual(0, await Program.Main(new string[] { "dump", m_NoTypeTreeArchivePath, "--stdout" }));
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-            Console.SetError(currentErr);
-        }
+        var commandArgs = new string[] { "dump", m_NoTypeTreeArchivePath, "--stdout" };
+        var (exitCode, stdOut, stdErr) = await ConsoleTestHelper.RunCapturingOutput(commandArgs);
+        Assert.AreNotEqual(0, exitCode);
 
-        var output = swOut.ToString() + swErr.ToString();
+        var output = stdOut + stdErr;
         Assert.That(output, Does.Contain("has no TypeTrees"), "Expected a clear missing-TypeTrees message");
         Assert.That(output, Does.Not.Contain("SerializedFileOpenException"), "Should not leak an exception/stack trace");
     }
@@ -330,19 +188,9 @@ public class DumpTests
     [Test]
     public async Task Dump_Stdout_AssetBundle_SerializationDemo_ContainsExpectedFields()
     {
-        using var sw = new StringWriter();
-        var currentOut = Console.Out;
-        try
-        {
-            Console.SetOut(sw);
-            Assert.AreEqual(0, await Program.Main(new string[] { "dump", m_SerializationDemoBundlePath, "--stdout", "--type", "MonoBehaviour" }));
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-        }
-
-        var output = sw.ToString();
+        var commandArgs = new string[] { "dump", m_SerializationDemoBundlePath, "--stdout", "--type", "MonoBehaviour" };
+        var (exitCode, output) = await ConsoleTestHelper.RunCapturingStdOut(commandArgs);
+        Assert.AreEqual(0, exitCode);
 
         // The MonoBehaviour (ScriptableObject) and its SerializeReference-held data object.
         Assert.That(output, Does.Contain("(ClassID: 114) MonoBehaviour"));
@@ -397,19 +245,10 @@ public class DumpTests
 
     static async Task<string> DumpToString(params string[] args)
     {
-        using var sw = new StringWriter();
-        var currentOut = Console.Out;
-        try
-        {
-            Console.SetOut(sw);
-            Assert.AreEqual(0, await Program.Main(args));
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-        }
+        var (exitCode, stdOut) = await ConsoleTestHelper.RunCapturingStdOut(args);
+        Assert.AreEqual(0, exitCode);
 
-        return sw.ToString();
+        return stdOut;
     }
 
     // The same asset built by Unity 6.0 and 6.7. From SerializedFile version 25 its
@@ -517,19 +356,9 @@ public class DumpTests
     [Test]
     public async Task Dump_Stdout_ShowLargeArrays_PrintsFullArrayContent()
     {
-        using var sw = new StringWriter();
-        var currentOut = Console.Out;
-        try
-        {
-            Console.SetOut(sw);
-            Assert.AreEqual(0, await Program.Main(new string[] { "dump", m_SerializationDemoBundlePath, "--stdout", "--type", "MonoBehaviour", "--show-large-arrays" }));
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-        }
-
-        var output = sw.ToString();
+        var commandArgs = new string[] { "dump", m_SerializationDemoBundlePath, "--stdout", "--type", "MonoBehaviour", "--show-large-arrays" };
+        var (exitCode, output) = await ConsoleTestHelper.RunCapturingStdOut(commandArgs);
+        Assert.AreEqual(0, exitCode);
 
         // The 512-element int array (0..511) is fully dumped. Check the header and a slice of the sequence.
         Assert.That(output, Does.Contain("Array<int>[512]"));
@@ -544,19 +373,9 @@ public class DumpTests
     [Test]
     public async Task Dump_Stdout_BuildReport_PrintsGuidAndHash128AsHexStrings()
     {
-        using var sw = new StringWriter();
-        var currentOut = Console.Out;
-        try
-        {
-            Console.SetOut(sw);
-            Assert.AreEqual(0, await Program.Main(new string[] { "dump", m_ContentDirectoryBuildReportPath, "--stdout" }));
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-        }
-
-        var output = sw.ToString();
+        var commandArgs = new string[] { "dump", m_ContentDirectoryBuildReportPath, "--stdout" };
+        var (exitCode, output) = await ConsoleTestHelper.RunCapturingStdOut(commandArgs);
+        Assert.AreEqual(0, exitCode);
 
         Assert.That(output, Does.Contain($"buildSessionGUID (GUID) {LeadingEdgeTestData.BuildSessionGuid}"));
         Assert.That(output, Does.Contain("sourceAssetGUID (GUID) 162c015549f8733449ac70ae78ad3aa5"));
