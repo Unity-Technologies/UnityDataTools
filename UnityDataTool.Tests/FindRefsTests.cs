@@ -235,26 +235,10 @@ public class FindRefsTests
     [Test]
     public async Task FindRefs_StdoutAndOutputFile_MutuallyExclusive()
     {
-        using var swOut = new StringWriter();
-        using var swErr = new StringWriter();
-        var currentOut = Console.Out;
-        var currentErr = Console.Error;
-        int exitCode;
-        try
-        {
-            Console.SetOut(swOut);
-            Console.SetError(swErr);
-            exitCode = await Program.Main(new[]
-                { "find-refs", m_DatabasePath, "-n", "a", "-t", "AudioClip", "--stdout", "-o", "refs.txt" });
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-            Console.SetError(currentErr);
-        }
-
+        var commandArgs = new[] { "find-refs", m_DatabasePath, "-n", "a", "-t", "AudioClip", "--stdout", "-o", "refs.txt" };
+        var (exitCode, _, stdErr) = await ConsoleTestHelper.RunCapturingOutput(commandArgs);
         Assert.AreNotEqual(0, exitCode);
-        Assert.That(swErr.ToString(), Does.Contain("--stdout and -o/--output-file are mutually exclusive."));
+        Assert.That(stdErr, Does.Contain("--stdout and -o/--output-file are mutually exclusive."));
     }
 
     // Direct checks against the refs/object_view data structures that find-refs depends on, independent of the
