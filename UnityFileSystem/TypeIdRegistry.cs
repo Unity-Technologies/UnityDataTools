@@ -7,7 +7,8 @@ namespace UnityDataTools.FileSystem;
 /// Used as a fallback when TypeTree information is not available.
 /// The entries below are generated from the live engine type list by the
 /// TypeIdRegistryGenerator tool (UnityProjects/Baseline/Assets/Editor/TypeIdRegistryGenerator.cs);
-/// regenerate with a current Unity Editor rather than editing them by hand.
+/// regenerate with a current Unity Editor rather than editing them by hand. Merge the output
+/// into the existing entries: types removed from newer Unity versions stay, for older data.
 /// Reference: https://docs.unity3d.com/Manual/ClassIDReference.html
 /// </summary>
 public static class TypeIdRegistry
@@ -193,6 +194,7 @@ public static class TypeIdRegistry
         { 329, "VideoClip" },
         { 330, "ParticleSystemForceField" },
         { 331, "SpriteMask" },
+        { 332, "ShaderFindTable" },
         { 363, "OcclusionCullingData" },
         { 1125, "BuildReport" },
         { 1126, "PackedAssets" },
@@ -221,6 +223,8 @@ public static class TypeIdRegistry
         { 382020655, "PluginBuildInfo" },
         { 382093023, "UIAnimationBinder" },
         { 392092235, "UIAnimationClip" },
+        { 460144474, "UnifiedRenderDataAsset" },
+        { 475525288, "WebGPUDeviceFilterLists" },
         { 483693784, "TilemapRenderer" },
         { 641289076, "AudioBuildInfo" },
         { 655991488, "MultiplayerManager" },
@@ -237,6 +241,7 @@ public static class TypeIdRegistry
         { 1096314114, "BlockShaderErrors" },
         { 1120581460, "RenderAs2D" },
         { 1149764431, "BlockShaderSourceArtifact" },
+        { 1159519988, "IComponentData" },
         { 1183024399, "LookAtConstraint" },
         { 1233149941, "AudioContainerElement" },
         { 1307931743, "AudioRandomContainer" },
@@ -254,6 +259,7 @@ public static class TypeIdRegistry
         { 1818360609, "RotationConstraint" },
         { 1818360610, "ScaleConstraint" },
         { 1839735485, "Tilemap" },
+        { 1900623830, "ConstructionStateRecorder" },
         { 1931382933, "UIRenderer" },
         { 1931382934, "PanelRenderer" },
         { 1953259897, "TerrainLayer" },
