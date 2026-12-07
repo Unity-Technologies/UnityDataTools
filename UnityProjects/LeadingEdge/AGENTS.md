@@ -22,6 +22,7 @@ Both builds start from a root ScriptableObject whose serialized dictionary maps 
 * `GenerateAssets.cs` - creates the ScriptableObject assets in `Assets/ScriptableObjects`, populating the serialized dictionaries before saving so the entries are serialized into the assets.
 * `BuildAssetBundles.cs` - runs the AssetBundle build and copies its build report. It has a second entry point, `BuildLz4`, that repeats the build with chunk-based (LZ4) compression into a separate folder.
 * `BuildContentDirectory.cs` - runs the Content Directory build and copies its build report folder.
+* `TypeIdRegistryGenerator.cs` (**Tools > Generate TypeIdRegistry**) - writes the entries for `UnityFileSystem/TypeIdRegistry.cs`, taken from the live engine type list, to `TypeIdRegistry.block.txt` in the project root. Merge them into `TypeIdRegistry.cs`, keeping the existing entries so data from older Unity versions still resolves, then delete the block file.
 
 Both build scripts write directly into `TestCommon/Data/LeadingEdgeBuilds` using paths relative to the project root.
 
@@ -29,7 +30,7 @@ Both build scripts write directly into `TestCommon/Data/LeadingEdgeBuilds` using
 
 Run the editor scripts in batchmode with an editor matching the project version:
 
-    Unity.exe -batchmode -quit -projectPath UnityProjects/LeadingEdge -executeMethod <GenerateAssets.Generate|BuildAssetBundles.Build|BuildAssetBundles.BuildLz4|BuildContentDirectory.Build> -logFile <log>
+    Unity.exe -batchmode -quit -projectPath UnityProjects/LeadingEdge -executeMethod <GenerateAssets.Generate|BuildAssetBundles.Build|BuildAssetBundles.BuildLz4|BuildContentDirectory.Build|TypeIdRegistryGenerator.Generate> -logFile <log>
 
 * `ProjectVersion.txt`, `Packages/` and `Library/` are gitignored; the version above is the tracked one. Opening the project with an older editor than the one that last opened it fails to resolve packages, so use the tracked version.
 * Builds are deterministic: rebuilding without asset changes leaves the output byte-identical.

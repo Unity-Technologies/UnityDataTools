@@ -11,6 +11,5 @@ A deliberately broad mix of asset types, so the tool is exercised against many s
 * `BuildAssetBundles.cs`
   * **Generate AssetBundles** - builds the `assetbundle` and `scenes` bundles (StandaloneOSX) and copies them to `TestCommon/Data/AssetBundles/<unityVersion>`.
   * **Generate PlayerData** - builds a player and copies its `level0` to `TestCommon/Data/PlayerData/<unityVersion>`. Requires the `ForceAlwaysWriteTypeTrees` diagnostic switch (Editor Preferences > Diagnostic/Editor).
-* `TypeIdRegistryGenerator.cs` - regenerates `UnityFileSystem/TypeIdRegistry.cs` from the live engine type list. Run via **Tools > Generate TypeIdRegistry** or headless with `-executeMethod TypeIdRegistryGenerator.Generate`.
 
 Output is written under a per-Unity-version subfolder so data from multiple versions can coexist.
