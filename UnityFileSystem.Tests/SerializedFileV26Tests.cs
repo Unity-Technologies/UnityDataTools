@@ -50,10 +50,13 @@ public class SerializedFileV26Tests
             ForEachNode(child, action);
     }
 
-    [Test]
-    public void TypeTree_Version26_UsesSharedSubtreeReferences()
+    // The library from Unity 7000.0 on stores the TypeTrees of every file version this way, not
+    // only those of a version 26 file.
+    [TestCase("PlayerWithTypeTreesV26")]
+    [TestCase("PlayerWithTypeTrees")]
+    public void TypeTree_UsesSharedSubtreeReferences(string folder)
     {
-        using var sf = UnityFileSystem.OpenSerializedFile(Path.Combine(m_V26Folder, "level0"));
+        using var sf = UnityFileSystem.OpenSerializedFile(Path.Combine(TestContext.CurrentContext.TestDirectory, "Data", folder, "level0"));
 
         var refs = 0;
 
@@ -74,7 +77,7 @@ public class SerializedFileV26Tests
             });
         }
 
-        Assert.That(refs, Is.GreaterThan(0), "A version 26 file is expected to share its compound subtrees");
+        Assert.That(refs, Is.GreaterThan(0), "Compound subtrees are expected to be shared");
     }
 
     [Test]
@@ -97,18 +100,6 @@ public class SerializedFileV26Tests
         Assert.That(pptr.Children.Count, Is.EqualTo(2));
         Assert.That(pptr.Children[0].Name, Is.EqualTo("m_FileID"));
         Assert.That(pptr.Children[1].Name, Is.EqualTo("m_PathID"));
-    }
-
-    [Test]
-    public void TypeTree_Version22_HasNoSharedSubtreeReferences()
-    {
-        using var sf = UnityFileSystem.OpenSerializedFile(Path.Combine(m_V22Folder, "level0"));
-
-        foreach (var obj in sf.Objects)
-        {
-            ForEachNode(sf.GetTypeTreeRoot(obj.Id), node =>
-                Assert.That(node.IsSharedSubtreeRef, Is.False, $"{node.Name} ({node.Type}) in a version 22 file"));
-        }
     }
 
     // Reads the one [SerializeReference] instance the fixture holds, whichever registry layout the

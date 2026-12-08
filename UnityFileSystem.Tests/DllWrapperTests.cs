@@ -696,14 +696,17 @@ public class DllTypeTreeTests : AssetBundleTestFixture
         }
     }
 
+    // From Unity 7000.0 the library stores the TypeTrees of every file version with shared subtrees,
+    // so a full walk has to go through the subtree API. GetTypeTreeNodeInfo still describes the type
+    // tree's own nodes, and refuses the shared subtree references among them.
     [Test]
-    public void GetTypeTreeNodeInfo_IterateAll_ReturnExpectedValues()
+    public void GetTypeTreeSubtreeNodeInfo_IterateAll_ReturnExpectedValues()
     {
-        int ProcessNode(TypeTreeHandle typeTree, int nodeIndex)
+        int ProcessNode(TypeTreeHandle typeTree, IntPtr subtree, int nodeIndex)
         {
             var type = new StringBuilder(256);
             var name = new StringBuilder(256);
-            var r = DllWrapper.GetTypeTreeNodeInfo(typeTree, nodeIndex, type, type.Capacity, name, name.Capacity, out var offset, out var size, out var flags, out var metaFlags, out var nextChild, out var nextNode);
+            var r = DllWrapper.GetTypeTreeSubtreeNodeInfo(typeTree, subtree, nodeIndex, type, type.Capacity, name, name.Capacity, out var offset, out var size, out var flags, out var metaFlags, out var nextChild, out var nextNode);
 
             Assert.AreEqual(ReturnCode.Success, r);
             Assert.AreNotEqual("", type.ToString());
@@ -711,9 +714,23 @@ public class DllTypeTreeTests : AssetBundleTestFixture
             Assert.GreaterOrEqual(offset, -1);
             Assert.GreaterOrEqual(size, -1);
 
+            bool isRef = flags.HasFlag(TypeTreeFlags.IsSharedSubtreeRef);
+            if (subtree == IntPtr.Zero)
+            {
+                r = DllWrapper.GetTypeTreeNodeInfo(typeTree, nodeIndex, type, type.Capacity, name, name.Capacity, out _, out _, out _, out _, out _, out _);
+                Assert.AreEqual(isRef ? ReturnCode.RequiresSubtreeApi : ReturnCode.Success, r);
+            }
+
+            var childSubtree = subtree;
+            if (isRef)
+            {
+                r = DllWrapper.GetTypeTreeRefSubtree(typeTree, subtree, nodeIndex, out childSubtree, out nextChild);
+                Assert.AreEqual(ReturnCode.Success, r);
+            }
+
             while (nextChild != 0)
             {
-                nextChild = ProcessNode(typeTree, nextChild);
+                nextChild = ProcessNode(typeTree, childSubtree, nextChild);
             }
 
             return nextNode;
@@ -725,8 +742,9 @@ public class DllTypeTreeTests : AssetBundleTestFixture
             var type = new StringBuilder(256);
             var name = new StringBuilder(256);
             var r = DllWrapper.GetTypeTreeNodeInfo(typeTree, 0, type, type.Capacity, name, name.Capacity, out var offset, out var size, out var flags, out var metaFlags, out var firstChildNode, out var nextNode);
+            Assert.AreEqual(ReturnCode.Success, r);
 
-            ProcessNode(typeTree, firstChildNode);
+            ProcessNode(typeTree, IntPtr.Zero, firstChildNode);
         }
     }
 
@@ -775,7 +793,8 @@ public class DllTypeTreeTests : AssetBundleTestFixture
         Assert.AreEqual("m_Data", name.ToString());
         Assert.AreEqual(4, size);
 
-        r = DllWrapper.GetTypeTreeNodeInfo(typeTree, nextNode, type, type.Capacity, name, name.Capacity, out offset, out size, out flags, out metaFlags, out firstChildNode, out nextNode);
+        // string is a compound, so it can be a shared subtree reference that only the subtree API describes.
+        r = DllWrapper.GetTypeTreeSubtreeNodeInfo(typeTree, IntPtr.Zero, nextNode, type, type.Capacity, name, name.Capacity, out offset, out size, out flags, out metaFlags, out firstChildNode, out nextNode);
 
         Assert.AreEqual(ReturnCode.Success, r);
         Assert.AreEqual("string", type.ToString());

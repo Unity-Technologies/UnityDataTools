@@ -296,7 +296,7 @@ Each element of `typeTrees` and `serializedReferenceTypeTrees` in the JSON outpu
 | `isStrippedType` | `true` for types representing prefab-stripped objects (the `stripped` keyword in YAML). Orthogonal to TypeTree presence. |
 | `scriptTypeIndex` | Index into the file's MonoScript reference list. `-1` for native Unity types. |
 | `scriptID` | 128-bit hash (MD4 of assembly + namespace + class name) identifying the MonoScript. All-zeros when not applicable. |
-| `typeTreeStructureHash` | MD4 hash of the TypeTree structure as originally written; used for compatibility checking at load time. |
+| `typeTreeStructureHash` | Hash of the TypeTree structure as originally written; used for compatibility checking at load time. MD4 up to Unity 6.7, XXH3 from Unity 7000.0 (`typeTreeFormatVersion` 35), so the same type has a different hash in the two versions. |
 | `typeTreeContentHash` | XXH3 hash of the TypeTree blob. All-zeros for files with version < 23. |
 | `typeTreeSerializedSize` | Byte size of the TypeTree blob for this entry. `0` when `inlineTypeTree` is false. |
 | `typeTreeFormatVersion` | Format version stamped into the TypeTree blob itself. `0` for files with version < 23, whose blobs carry no stamp. Up to and including 23 the stamp repeats the SerializedFile version; from version 24 (Unity 6.7) TypeTrees are versioned independently, starting at 32. |
