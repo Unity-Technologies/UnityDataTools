@@ -146,6 +146,6 @@ public class AnalyzeContentLayoutV2Tests
 
         Assert.AreEqual(1, exitCode, "a layout-only analyze of an unsupported version has nothing to import");
         Assert.That(stdErr, Does.Contain("Unsupported ContentLayout.json version 1"));
-        Assert.That(stdErr, Does.Contain("versions 2 and 3"), "the supported versions should be named");
+        Assert.That(stdErr, Does.Contain("versions 2 to 5"), "the supported versions should be named");
     }
 }

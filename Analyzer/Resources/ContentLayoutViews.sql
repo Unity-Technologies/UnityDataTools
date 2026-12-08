@@ -1,9 +1,13 @@
 CREATE VIEW IF NOT EXISTS content_layout_serialized_files_view AS
 -- One row per layout content file with its content hash, derived filename, artifact size and
--- core-table link. Built-in entries have no file on disk, so their path (stable_id) is shown as
--- the filename.
+-- core-table link. Built-in entries have no file on disk, so their resource path is shown as the
+-- filename (as ContentFileStableId.GetBuiltInPath derives it).
 SELECT f.file_index, f.stable_id, f.is_builtin, f.artifact_index,
-       CASE WHEN f.is_builtin = 1 THEN f.stable_id ELSE ba.content_hash || '.cf' END AS filename,
+       CASE
+           WHEN f.is_builtin = 0 THEN ba.content_hash || '.cf'
+           WHEN f.stable_id LIKE 'cfid-%' THEN 'Library/unity default resources'
+           ELSE f.stable_id
+       END AS filename,
        ba.content_hash,
        ba.size,
        f.serialized_file,
@@ -28,7 +32,7 @@ INNER JOIN content_layout_serialized_files_view dep ON dep.file_index = d.depend
 
 CREATE VIEW IF NOT EXISTS content_layout_binary_artifacts_view AS
 -- Artifacts with their on-disk filename derived from the content hash and category.
-SELECT artifact_index, content_hash, category, size,
+SELECT artifact_index, content_hash, category, size, store_uncompressed,
        content_hash ||
        CASE category
            WHEN 'texture' THEN '.resS'   WHEN 'mesh' THEN '.resS'

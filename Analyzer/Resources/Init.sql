@@ -251,7 +251,7 @@ WHERE m.type = 'Material';
 
 INSERT INTO types (id, name) VALUES (-1, 'Scene');
 
-PRAGMA user_version = 14;
+PRAGMA user_version = 15;
 
 PRAGMA synchronous = OFF;
 PRAGMA journal_mode = MEMORY;
