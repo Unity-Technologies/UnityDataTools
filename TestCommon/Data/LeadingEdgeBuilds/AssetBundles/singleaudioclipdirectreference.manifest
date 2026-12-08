@@ -1,16 +1,16 @@
 ManifestFileVersion: 0
-UnityVersion: 6000.7.0f1
-CRC: 3358722963
+UnityVersion: 7000.0.0b2
+CRC: 14679520
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: b5ae8d6eac6c1ae5d30106018b135ae6
+    Hash: 9273768743725dd31e51fe76921de3e6
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 4c88c857f41d6968a1090f557f31c5ed
+    Hash: e6206ee590ae276507eac762fb70e297
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 8f06e9da33ef31d4c83edfb18774c503
+    Hash: 0ac1da600795672f4ea8add863fc9987
 HashAppended: 0
 ClassTypes:
 - Class: 83
@@ -25,4 +25,4 @@ SerializeReferenceClassIdentifiers:
 Assets:
 - Assets/ScriptableObjects/SingleAudioClipDirectReference.asset
 Dependencies:
-- C:/UnitySrc/UnityDataTools/UnityProjects/LeadingEdge/../../TestCommon/Data/LeadingEdgeBuilds/AssetBundles/a
+- C:/UnitySrc/UnityDataTools4/UnityProjects/LeadingEdge/../../TestCommon/Data/LeadingEdgeBuilds/AssetBundles/a

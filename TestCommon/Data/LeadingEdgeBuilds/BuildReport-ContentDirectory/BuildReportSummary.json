@@ -3,7 +3,7 @@
     "BuildContentOptions": [
         "CleanBuildCache"
     ],
-    "BuildManifestHash": "03a009bd0d08304bd3d93bf8105bf7a9",
+    "BuildManifestHash": "9925b5ee80c7a1d6e0b80d5ece1e8665",
     "BuildName": "ContentDirectory",
     "BuildOptions": [
         "None"
@@ -11,14 +11,14 @@
     "BuildProfilePath": "",
     "BuildResult": 1,
     "BuildResultName": "Succeeded",
-    "BuildSessionGUID": "9e370ae6a115a624e8fcc6e028ed5505",
-    "BuildStartedAt": "2026-11-26T00:12:17.1161841Z",
+    "BuildSessionGUID": "06a4cfaf64b81c748ab228a84341d20c",
+    "BuildStartedAt": "2026-12-08T20:32:54.4560572Z",
     "BuildType": 3,
     "BuildTypeName": "ContentDirectory",
     "ContentSourceBuildSessionGUID": "00000000000000000000000000000000",
-    "OutputPath": "C:/UnitySrc/UnityDataTools/UnityProjects/LeadingEdge/../../TestCommon/Data/LeadingEdgeBuilds/ContentDirectory",
-    "ProjectGUID": "39afc021163f3f74aac37173f6a59cd6",
-    "ProjectName": "ContentDirectory",
+    "OutputPath": "C:/UnitySrc/UnityDataTools4/UnityProjects/LeadingEdge/../../TestCommon/Data/LeadingEdgeBuilds/ContentDirectory",
+    "ProjectGUID": "b586c10e3e271894cb6d8ace0592de5f",
+    "ProjectName": "LeadingEdge",
     "ParentBuildSessionGUID": "00000000000000000000000000000000",
     "Platform": 19,
     "PlatformName": "StandaloneWindows64",
@@ -26,7 +26,7 @@
     "Subtarget": 2,
     "SubtargetName": "Player",
     "TotalErrors": 0,
-    "TotalSizeBytes": 989635,
-    "TotalTimeMs": 7370,
+    "TotalSizeBytes": 991707,
+    "TotalTimeMs": 5902,
     "TotalWarnings": 0
 }
