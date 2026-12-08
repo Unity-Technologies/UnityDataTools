@@ -14,7 +14,8 @@ namespace UnityDataTools.Analyzer.SQLite.Commands.ContentLayout
             { "artifact_index", SqliteType.Integer },
             { "content_hash", SqliteType.Text },
             { "category", SqliteType.Text },
-            { "size", SqliteType.Integer }
+            { "size", SqliteType.Integer },
+            { "store_uncompressed", SqliteType.Integer }
         };
     }
 }

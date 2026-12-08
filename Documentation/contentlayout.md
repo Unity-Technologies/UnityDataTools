@@ -48,12 +48,34 @@ The file uses a few terms consistently:
 
 ### Stable ids
 
-Each serialized file has a **stable id**: an identity hash used to reference the file from other
-serialized files in a way that doesn't break when its content changes (unlike the content hash,
-which names the produced artifact and changes with every content change). Inside the built files,
-the external reference tables list these ids with a `.cfid` extension as symbolic placeholder names —
-see [Content Directory Format](contentdirectory-format.md). The synthetic built-in entry uses its
-resource path (`Library/unity default resources`) as its stable id.
+Each serialized file has a **stable id**, used to reference the file from other serialized files in
+a way that doesn't break when its content changes (unlike the content hash, which names the produced
+artifact and changes with every content change). Inside the built files, the external reference
+tables list these ids as symbolic placeholder names — see
+[Content Directory Format](contentdirectory-format.md).
+
+From version 4 (Unity 7000.0) the stable id names the source the file was built from, in the form
+`cfid-<guid>-<lfid>-<sourceType>`, for example `cfid-52b43dad178849b42ac753005736e7bb-0-1`. The
+external reference tables hold exactly the same string, so a reference can be matched to its
+`SerializedFiles` entry by string equality.
+
+* `<guid>` is the GUID of the source asset (32 hex digits).
+* `<lfid>` is the local file id of the object, written only for the source types that hold a single
+  object. It is `0` for the other types. It can be negative, so the source type is the part after the
+  **last** `-`.
+* `<sourceType>` says how the file was formed:
+
+| Source type | Name | Content | `<lfid>` |
+|---|---|---|---|
+| 1 | ObjectCluster | All the GameObjects and Components of one asset, kept together: a Scene, a Prefab, or a ScriptableObject asset (serialized as a MonoBehaviour). The file built from `Resources/unity_builtin_extra` uses the reserved GUID `0000000000000000f000000000000000`. | 0 |
+| 2 | SingleImportedObject | One object produced by an importer, for example the Texture2D or the Sprite of a texture, or an AudioClip. | the object's id |
+| 3 | SingleSourceObject | One object whose `GlobalObjectId` has the source-asset identifier type, rather than the imported-asset type. | the object's id |
+| 5 | DefaultResources | The built-in entry: `unity default resources`, reserved GUID `0000000000000000e000000000000000`. Not produced by the build and has no artifact. | 0 |
+
+Version 3 (Unity 6.7) uses an identity hash derived from the same source data instead, for example
+`52b43dad178849b42ac753005736e7bb`, and the built files reference it with a `.cfid` extension. Its
+synthetic built-in entry uses the resource path (`Library/unity default resources`) as its stable id
+and is marked with `IsBuiltIn`.
 
 ### Binary artifacts
 
@@ -72,9 +94,27 @@ To find every artifact required to load a serialized file, follow its `Serialize
 
 The schema is subject to change. The `Version` field records the schema version of the file, independently of the Unity version that produced it. When the schema changes, the version number increments.
 
-[`ContentLayout.cs`](../UnityDataModels/ContentLayout.cs) always represents the latest schema version (currently version 3, written by Unity 6.7). The version 2 schema written by Unity 6.6 remains available as a reference definition in [`ContentLayoutV2.cs`](../UnityDataModels/ContentLayoutV2.cs) (namespace `UnityDataTools.Models.V2`).
+[`ContentLayout.cs`](../UnityDataModels/ContentLayout.cs) always represents the latest schema version (currently version 5, written by Unity 7000.0). It also reads versions 3 and 4, which have the same JSON shape. The version 2 schema written by Unity 6.6 remains available as a reference definition in [`ContentLayoutV2.cs`](../UnityDataModels/ContentLayoutV2.cs) (namespace `UnityDataTools.Models.V2`).
 
-The [`analyze` command](command-analyze.md) accepts versions 2 and 3, importing both into the same database schema (see [ContentLayout in the Analyze Database](contentlayout-database.md)). Version 3 made these changes relative to version 2:
+| Version | Written by |
+|---|---|
+| 2 | Unity 6.6 |
+| 3 | Unity 6.7 |
+| 4 | Unity 7000.0 alpha builds only |
+| 5 | Unity 7000.0 |
+
+The [`analyze` command](command-analyze.md) accepts versions 2 to 5, importing all of them into the same database schema (see [ContentLayout in the Analyze Database](contentlayout-database.md)). Version 4 is accepted but not tested.
+
+Version 5 made this change relative to version 4:
+
+* `BinaryArtifacts` entries carry `StoreUncompressed`, written only when true. It marks artifacts that are never compressed, even inside an archive, so their bytes stay readable in place. The build sets it for audio and video data.
+
+Version 4 made these changes relative to version 3:
+
+* `StableId` is the source tuple `cfid-<guid>-<lfid>-<sourceType>` instead of the identity hash (see [Stable ids](#stable-ids)).
+* `IsBuiltIn` was removed. The built-in entry is the one with source type 5 (DefaultResources).
+
+Version 3 made these changes relative to version 2:
 
 * `SerializedFiles` entries carry `StableId` (the bare identity hash, no `.cfid` extension) instead of `ID`, and `ArtifactIndex` (the index of the file's artifact in `BinaryArtifacts`, `-1` for the built-in entry) instead of `ContentHash`.
 * `LoadableDependencies` and `RootAssets` reference loadables as indices into `LoadableObjectIds` instead of `ObjectIdHash` strings, and `ObjectIdHash` itself was removed.

@@ -5,12 +5,12 @@ namespace UnityDataTools.Analyzer.Util;
 
 // The file-to-file dependencies of a ContentDirectory build, populated from ContentLayout.json.
 // In ContentDirectory builds the external reference table inside a SerializedFile holds symbolic
-// .cfid placeholders instead of real filenames; the actual target of a reference is determined
-// positionally through the layout's dependency list (see Documentation/contentdirectory-format.md).
-// This map holds, for each content file (keyed by its normalized content-hash name, see
-// NormalizeFileName), the resolved dependency names in external-reference-table order. An entry is
-// null where the dependency is a built-in file (which has no content hash); such references fall
-// back to the path from the external reference table.
+// placeholders (the files' stable ids) instead of real filenames; the actual target of a reference
+// is determined positionally through the layout's dependency list (see
+// Documentation/contentdirectory-format.md). This map holds, for each content file (keyed by its
+// normalized content-hash name, see NormalizeFileName), the resolved dependency names in
+// external-reference-table order. A null entry falls back to the path from the external reference
+// table.
 public class ContentFileDependencyMap
 {
     private Dictionary<string, string[]> m_Dependencies = new();

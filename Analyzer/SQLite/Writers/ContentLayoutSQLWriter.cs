@@ -190,6 +190,7 @@ namespace UnityDataTools.Analyzer.SQLite.Writers
                     m_AddBinaryArtifact.SetValue("content_hash", artifact.ContentHash);
                     m_AddBinaryArtifact.SetValue("category", artifact.Category);
                     m_AddBinaryArtifact.SetValue("size", artifact.Size);
+                    m_AddBinaryArtifact.SetValue("store_uncompressed", artifact.StoreUncompressed ? 1 : 0);
                     m_AddBinaryArtifact.ExecuteNonQuery();
 
                     foreach (var referencedIndex in artifact.ArtifactReferences ?? [])
@@ -241,12 +242,17 @@ namespace UnityDataTools.Analyzer.SQLite.Writers
 
         // Fills the shared dependency map that resolves the external references of the analyzed
         // content files (see ContentFileDependencyMap): for each content file, the dependency
-        // indexes become the target names, in order. Built-in dependencies (no artifact) map to
-        // null so the reference falls back to the external table path. Keys and resolved names use
-        // the normalized content-hash name so they match the analyzed files regardless of whether
-        // those carry the ".cf" extension on disk.
+        // indexes become the target names, in order. Built-in dependencies resolve to the file name
+        // of their resource path ("unity default resources"), the name that Player and AssetBundle
+        // references to the same file get. Keys and resolved names use the normalized content-hash
+        // name so they match the analyzed files regardless of whether those carry the ".cf"
+        // extension on disk.
         private void PopulateContentFileDependencies(ContentLayout layout, Dictionary<int, string> contentHashByFileIndex)
         {
+            var builtInNameByFileIndex = (layout.SerializedFiles ?? [])
+                .Where(f => f.IsBuiltIn)
+                .ToDictionary(f => f.Index, f => Path.GetFileName(ContentFileStableId.GetBuiltInPath(f.StableId)));
+
             foreach (var file in layout.SerializedFiles ?? [])
             {
                 if (!contentHashByFileIndex.TryGetValue(file.Index, out var contentHash))
@@ -255,7 +261,7 @@ namespace UnityDataTools.Analyzer.SQLite.Writers
                 var resolved = (file.SerializedFileDependencies ?? [])
                     .Select(i => contentHashByFileIndex.TryGetValue(i, out var hash)
                         ? ContentFileDependencyMap.NormalizeFileName(hash)
-                        : null)
+                        : builtInNameByFileIndex.GetValueOrDefault(i))
                     .ToArray();
 
                 m_ContentFileDependencies.Add(ContentFileDependencyMap.NormalizeFileName(contentHash), resolved);

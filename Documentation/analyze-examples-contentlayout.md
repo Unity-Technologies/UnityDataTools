@@ -75,11 +75,40 @@ serialized file:
 
 ```sql
 SELECT * FROM content_layout_resource_files_view
-WHERE filename = '76b865a0aa4307287bc257adfdfe74e9.cf';
+WHERE filename = '2a5d01bbbfe8c45d9992d745d7ec4402.cf';
 ```
 
 Without the layout, [`stream_data_view`](analyzer-schema.md#stream_data_view) gives the same files
 per object, as recorded in the objects (`path` is `cah:/<hash>`).
+
+## Source asset GUID and source type of each file (layout only, Unity 7000.0)
+
+From layout version 4 the `stable_id` is `cfid-<guid>-<lfid>-<sourceType>` (see
+[Stable ids](contentlayout.md#stable-ids)). The GUID is always at the same position, and the source
+type is a single digit at the end:
+
+```sql
+SELECT file_index,
+       substr(stable_id, 6, 32) AS guid,
+       CAST(substr(stable_id, -1) AS INTEGER) AS source_type,
+       filename
+FROM content_layout_serialized_files_view
+ORDER BY guid;
+```
+
+All the files built from one asset share its GUID, so this groups them together, for example the
+Sprite and Texture2D files of a texture (source type 2, one object per file).
+
+## Uncompressed data files (layout only, Unity 7000.0)
+
+The artifacts that are never compressed, even inside an archive:
+
+```sql
+SELECT category, COUNT(*) AS count, SUM(size) AS bytes
+FROM content_layout_binary_artifacts
+WHERE store_uncompressed = 1
+GROUP BY category;
+```
 
 ## Checking reference resolution (layout + content)
 

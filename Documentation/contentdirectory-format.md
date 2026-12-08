@@ -22,8 +22,9 @@ same way it opens Player and AssetBundle content.
 
 An example build, used for testing, can be found in `TestCommon/Data/LeadingEdgeBuilds/ContentDirectory`.
 The `ContentLayout.json` excerpts on this page come from its layout in
-`TestCommon/Data/LeadingEdgeBuilds/BuildReport-ContentDirectory`, which uses the version 3 schema
-written by Unity 6.7. Unity 6.6 writes version 2, which names some fields differently — see
+`TestCommon/Data/LeadingEdgeBuilds/BuildReport-ContentDirectory`, which uses the version 5 schema
+written by Unity 7000.0. Unity 6.7 writes version 3, where stable ids are hashes, and Unity 6.6 writes
+version 2, which names some fields differently — see
 [Schema versioning](contentlayout.md#schema-versioning).
 
 The files use technical, content-hash-based names, rather than the familiar `level0` / `sharedassets`
@@ -56,7 +57,7 @@ runtime.
 
 Every build artifact is named by the hash of its own content:
 
-- **Content Files** use the `.cf` extension (for example `607f3fe8fb722f11bbf24885f3e3ae6c.cf`).
+- **Content Files** use the `.cf` extension (for example `52974f2a9240c675dfcb9f6cf549e3ad.cf`).
 - **`.resS`** files hold streamed texture and mesh data.
 - **`.resource`** files hold audio and video data.
 
@@ -77,7 +78,7 @@ it is best to avoid assumption that the extensions are always present.
 ### The build manifest
 
 The build manifest is a JSON file, also named by its content hash (for example
-`03a009bd0d08304bd3d93bf8105bf7a9.json`). It records everything needed to load the content: the list of
+`9925b5ee80c7a1d6e0b80d5ece1e8665.json`). It records everything needed to load the content: the list of
 Content Files, their dependencies, and the loadable objects and scenes. Its schema is internal and may
 change substantially, so this page does not document it. Instead, use
 [`ContentLayout.json`](contentlayout.md), which presents the same information (plus source-asset
@@ -113,7 +114,8 @@ few grouping rules shape the result:
   File, just as they are represented in the Editor (see [Scenes](#scenes) below).
 - **Assets with sub-assets** are split across multiple Content Files. For example an FBX is separated
   so that the component hierarchy and the meshes land in different files.
-- **Scripts** are grouped: all the `MonoScript` objects in the build share a single Content File.
+- **Scripts**: in Unity 6.6 and 6.7 all the `MonoScript` objects in the build share a single Content
+  File. From Unity 7000.0 each Content File holds the `MonoScript` objects its own objects use.
 - **Circular direct references are best avoided.** How a cycle shows up in the build output depends
   on the Unity version — see [Circular references](#circular-references) below.
 
@@ -121,7 +123,8 @@ Unity's two built-in resource files are handled in different ways:
 
 - **`unity default resources`** is referenced but not included in the build, because those resources
   are always present in the Player that loads the content directory. The manifest carries an entry
-  for it flagged as built-in (with no content hash); references to it resolve through the runtime's
+  for it with no content hash (see [Stable ids](contentlayout.md#stable-ids) for how
+  `ContentLayout.json` marks it); references to it resolve through the runtime's
   built-in resource mechanism and the `PersistentManager`, rather than through the
   `ContentLoadManager` that manages Content Files.
 - **`Resources/unity_builtin_extra`** gets no such special treatment: any referenced objects from it
@@ -184,8 +187,10 @@ that references a definition asset which references the Prefab back:
 ```
 
 The file is written for every build, with an empty `clusters` array when there are no cycles. Each
-`fileId` is the file's `StableId` in `ContentLayout.json`, and `path` is the source asset the Content
-File was built from. In a large project this file is worth checking: it can list hundreds of cycles,
+`fileId` is the file's identity hash, and `path` is the source asset the Content File was built from.
+In Unity 6.7 the `fileId` is also the file's `StableId` in `ContentLayout.json`. From Unity 7000.0 the
+`StableId` is the source tuple instead (see [Stable ids](contentlayout.md#stable-ids)), so match the
+files by `guid` or `path`. In a large project this file is worth checking: it can list hundreds of cycles,
 and a single cycle can span hundreds of files.
 
 ## Scenes
@@ -213,26 +218,26 @@ scenes:
 
 ```json
 "LoadableSceneIds": [
-  { "GUID": "590cfeb4e0ff90f4e92f9e1262bcfe6f", "Path": "Assets/Scenes/Scene2.unity", "SerializedFile": 15 },
-  { "GUID": "162c015549f8733449ac70ae78ad3aa5", "Path": "Assets/Scenes/Scene1.unity", "SerializedFile": 6 }
+  { "GUID": "590cfeb4e0ff90f4e92f9e1262bcfe6f", "Path": "Assets/Scenes/Scene2.unity", "SerializedFile": 6 },
+  { "GUID": "162c015549f8733449ac70ae78ad3aa5", "Path": "Assets/Scenes/Scene1.unity", "SerializedFile": 8 }
 ]
 ```
 
 The scene's own `SerializedFiles` entry names the scene as its single source asset, and its
-`StableId` is derived from the scene's GUID:
+`StableId` contains the scene's GUID:
 
 ```json
 {
-  "Index": 6,
-  "StableId": "162c015549f8733449ac70ae78ad3aa5",
-  "ArtifactIndex": 6,
+  "Index": 8,
+  "StableId": "cfid-162c015549f8733449ac70ae78ad3aa5-0-1",
+  "ArtifactIndex": 8,
   "SourceAssets": [ "Assets/Scenes/Scene1.unity" ],
-  "SerializedFileDependencies": [ 0, 1, 16 ]
+  "SerializedFileDependencies": [ 0, 1, 3 ]
 }
 ```
 
 Its `ArtifactIndex` points at the `BinaryArtifacts` entry whose `ContentHash` is
-`8ec44fb05f86ef7dcb7bbef683d8a330`, so this scene lives in `8ec44fb05f86ef7dcb7bbef683d8a330.cf`. It
+`c2bfff756611bff9a25c2c04ee01df66`, so this scene lives in `c2bfff756611bff9a25c2c04ee01df66.cf`. It
 depends on three other files: the built-in `unity default resources` entry, the Content File built
 from `Resources/unity_builtin_extra` (the default sprite material), and the file holding the Sprite
 it shows.
@@ -246,11 +251,10 @@ GUID. The reference build's `SceneList` asset, a ScriptableObject with a diction
 
 ```json
 {
-  "Index": 3,
-  "StableId": "70a210050f71a924aa83be7146547111",
-  "ArtifactIndex": 3,
+  "Index": 7,
+  "StableId": "cfid-70a210050f71a924aa83be7146547111-0-1",
+  "ArtifactIndex": 7,
   "SourceAssets": [ "Assets/ScriptableObjects/SceneList.asset" ],
-  "SerializedFileDependencies": [ 4 ],
   "LoadableSceneDependencies": [ "Assets/Scenes/Scene2.unity", "Assets/Scenes/Scene1.unity" ]
 }
 ```
@@ -296,40 +300,43 @@ crucially — an ordered list of the files it depends on:
 ```json
 {
   "Index": 13,
-  "StableId": "52b43dad178849b42ac753005736e7bb",
+  "StableId": "cfid-52b43dad178849b42ac753005736e7bb-0-1",
   "ArtifactIndex": 13,
   "SourceAssets": [ "Assets/ScriptableObjects/ContentDirectoryRoot.asset" ],
-  "SerializedFileDependencies": [ 4, 5, 2, 12, 3, 7 ]
+  "SerializedFileDependencies": [ 10, 11, 2, 7, 14 ]
 }
 ```
 
-`BinaryArtifacts` entry 13 has the content hash `607f3fe8fb722f11bbf24885f3e3ae6c`, so this asset
-lives in `607f3fe8fb722f11bbf24885f3e3ae6c.cf`. Dumping that file shows the object's references and
+`BinaryArtifacts` entry 13 has the content hash `52974f2a9240c675dfcb9f6cf549e3ad`, so this asset
+lives in `52974f2a9240c675dfcb9f6cf549e3ad.cf`. Dumping that file shows the object's references and
 the file's external-reference table:
 
 ```
-UnityDataTool dump --stdout 607f3fe8fb722f11bbf24885f3e3ae6c.cf
+UnityDataTool dump --stdout 52974f2a9240c675dfcb9f6cf549e3ad.cf
 ```
 ```
 External References
-path(1): "a2a42d71dddef12e8889849faf59bdd7.cfid" GUID: 00000000000000000000000000000000 Type: 0
-path(2): "4038ff673d390134d924b57fcbed0432.cfid" GUID: 00000000000000000000000000000000 Type: 0
-path(3): "21679be819d6e9146a63bb02a7e51f2f.cfid" GUID: 00000000000000000000000000000000 Type: 0
-path(4): "78532141fd7679a458405eb16bdb75fd.cfid" GUID: 00000000000000000000000000000000 Type: 0
-path(5): "70a210050f71a924aa83be7146547111.cfid" GUID: 00000000000000000000000000000000 Type: 0
-path(6): "eca09d6e300b43447a9452b97499c8b5.cfid" GUID: 00000000000000000000000000000000 Type: 0
+path(1): "cfid-4038ff673d390134d924b57fcbed0432-0-1" GUID: 00000000000000000000000000000000 Type: 0
+path(2): "cfid-21679be819d6e9146a63bb02a7e51f2f-0-1" GUID: 00000000000000000000000000000000 Type: 0
+path(3): "cfid-78532141fd7679a458405eb16bdb75fd-0-1" GUID: 00000000000000000000000000000000 Type: 0
+path(4): "cfid-70a210050f71a924aa83be7146547111-0-1" GUID: 00000000000000000000000000000000 Type: 0
+path(5): "cfid-eca09d6e300b43447a9452b97499c8b5-0-1" GUID: 00000000000000000000000000000000 Type: 0
 
 ID: 11400000 (ClassID: 114) MonoBehaviour
   ...
       data[1] (SerializedKeyValue`2)
         key (string) SingleAudioClipLoadableReference
         value (PPtr<$ScriptableObject>)
-          m_FileID (int) 3
+          m_FileID (int) 2
           m_PathID (SInt64) 11400000
 ```
 
-The external table lists symbolic names ending in `.cfid`, **not** the content-hash filenames.
-These `.cfid` strings are placeholders and never exist as files on disk. This is intentional: if the
+The external table lists the target files' stable ids, **not** the content-hash filenames. From
+Unity 7000.0 each entry is exactly the target's `StableId` in `ContentLayout.json`
+(`cfid-<guid>-<lfid>-<sourceType>`, see [Stable ids](contentlayout.md#stable-ids)). Unity 6.6 and 6.7
+write the identity hash with a `.cfid` extension instead (for example
+`4038ff673d390134d924b57fcbed0432.cfid`). Either way these strings are placeholders and never exist
+as files on disk. This is intentional: if the
 referencing file embedded the target's content hash, then a single property change could cascade — the
 change would alter the target's hash, which would alter every file that referenced it, and so on up
 through the build. A key goal of the content directory design is to reduce the amount of content
@@ -337,29 +344,30 @@ through the build. A key goal of the content directory design is to reduce the a
 
 Because of that, the content of the external table is effectively ignored by the loading system for
 Content File references. What counts is the ordered dependency list in the manifest. The
-`"SerializedFileDependencies": [4, 5, 2, 12, 3, 7]` array corresponds, in exact size and order, to the
-six entries of the external table.
+`"SerializedFileDependencies": [10, 11, 2, 7, 14]` array corresponds, in exact size and order, to the
+five entries of the external table. Since Unity 7000.0 the external table names the same files, so
+the two can be cross-checked by string equality, but the loader still resolves by position.
 
 So resolving the reference to `SingleAudioClipLoadableReference` above:
 
-1. The `PPtr` has `m_FileID` 3. A non-zero `m_FileID` is a 1-based index into the external table (0
+1. The `PPtr` has `m_FileID` 2. A non-zero `m_FileID` is a 1-based index into the external table (0
    would mean "this same file").
-2. Index 3 maps to the 3rd entry of `SerializedFileDependencies`, which is `2`.
-3. `ContentLayout.json` entry with `"Index": 2` is `SingleAudioClipLoadableReference.asset`, whose
-   `ArtifactIndex` leads to the content hash `38abbace71a8a756c679a7ff3f501f02`.
-4. The referenced file is therefore `38abbace71a8a756c679a7ff3f501f02.cf`.
+2. Index 2 maps to the 2nd entry of `SerializedFileDependencies`, which is `11`.
+3. `ContentLayout.json` entry with `"Index": 11` is `SingleAudioClipLoadableReference.asset`, whose
+   `ArtifactIndex` leads to the content hash `5d827638a4a818fea6b4f50513078a96`.
+4. The referenced file is therefore `5d827638a4a818fea6b4f50513078a96.cf`.
 
 A partial mapping for this file, showing how `m_FileID` values in the external table resolve through
-the dependency list `[4, 5, 2, 12, 3, 7]` to a content-hash filename:
+the dependency list `[10, 11, 2, 7, 14]` to a content-hash filename:
 
 ```mermaid
 flowchart TD
-    Root["<b>ContentDirectoryRoot</b><br/>cfid 52b43dad…<br/>file 607f3fe8….cf<br/>deps [4, 5, 2, 12, 3, 7]"]
-    Loadable["<b>LoadableAudioClipReference</b><br/>Index 5 · cfid 4038ff67…<br/>file 2357d63c….cf"]
-    Single["<b>SingleAudioClipLoadableReference</b><br/>Index 2 · cfid 21679be8…<br/>file 38abbace….cf"]
+    Root["<b>ContentDirectoryRoot</b><br/>cfid-52b43dad…-0-1<br/>file 52974f2a….cf<br/>deps [10, 11, 2, 7, 14]"]
+    Loadable["<b>LoadableAudioClipReference</b><br/>Index 10 · cfid-4038ff67…-0-1<br/>file 59b4db61….cf"]
+    Single["<b>SingleAudioClipLoadableReference</b><br/>Index 11 · cfid-21679be8…-0-1<br/>file 5d827638….cf"]
 
-    Root -->|"m_FileID 2 → dep 5 → Index 5"| Loadable
-    Root -->|"m_FileID 3 → dep 2 → Index 2"| Single
+    Root -->|"m_FileID 1 → dep 10 → Index 10"| Loadable
+    Root -->|"m_FileID 2 → dep 11 → Index 11"| Single
 ```
 
 > [!NOTE]
@@ -373,7 +381,7 @@ flowchart TD
 The bulk of a texture, mesh, audio clip, or video clip is not stored in the Content File itself but in a
 companion data file: a `.resS` file for texture and mesh data, a `.resource` file for audio and video.
 A Unity object points at its data with a content-addressable path of the form `cah:/<hash>` (a single
-slash; `cah` stands for "content-addressable hash"). Unlike the `.cfid` placeholders used for
+slash; `cah` stands for "content-addressable hash"). Unlike the stable id placeholders used for
 [references between Content Files](#references-between-content-files), the `<hash>` here is the real
 content hash of the data file, so it resolves directly to `<hash>.resS` or `<hash>.resource` with no
 manifest lookup.
@@ -463,12 +471,16 @@ File's `ArtifactReferences` point at the resource artifacts it needs. Continuing
 above:
 
 ```json
-{ "Index": 14, "ContentHash": "39105176560358e0cd444e7a0a513ed3", "Category": "contentfile", "Size": 1400, "ArtifactReferences": [22] },
-{ "Index": 22, "ContentHash": "4226b5c16a50dab6eff0f08dd1253d4b", "Category": "audio", "Size": 47424 }
+{ "Index": 9, "ContentHash": "b3ba255871c9b76532f851287302e7bf", "Category": "contentfile", "Size": 1416, "ArtifactReferences": [19] },
+{ "Index": 19, "ContentHash": "4226b5c16a50dab6eff0f08dd1253d4b", "Category": "audio", "Size": 47424, "StoreUncompressed": true }
 ```
 
+`StoreUncompressed` (from Unity 7000.0) marks data that is never compressed, even inside an archive, so
+it stays readable in place. The build sets it for audio and video data.
+
 When [`analyze`](command-analyze.md) imports the layout it preserves this: the artifacts land in
-`content_layout_binary_artifacts` (keyed by `artifact_index`, with `category` and `size`) and the
+`content_layout_binary_artifacts` (keyed by `artifact_index`, with `category`, `size` and
+`store_uncompressed`) and the
 content-file → resource-file edges in `content_layout_artifact_references`. Resource files are not SerializedFiles, so they never appear
 in the core `objects`/`serialized_files` tables, and `content_layout_binary_artifacts` is where their
 file sizes are recorded. The `content_layout_resource_files_view` walks that edge for you; joined with the

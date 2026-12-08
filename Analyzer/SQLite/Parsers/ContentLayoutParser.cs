@@ -13,7 +13,7 @@ namespace UnityDataTools.Analyzer.SQLite.Parsers
     // content_layout* tables (see Documentation/contentlayout.md for the file, and
     // Documentation/contentlayout-database.md for the resulting schema). Version 2 files
     // (Unity 6.6) are upgraded to the current in-memory model on the way in, so a single write
-    // path serves both supported versions.
+    // path serves all supported versions.
     public class ContentLayoutParser : ISQLiteFileParser
     {
         private ContentLayoutSQLWriter m_Writer;
@@ -74,12 +74,18 @@ namespace UnityDataTools.Analyzer.SQLite.Parsers
                             Deserialize<Models.V2.ContentLayout>(filename), out v2Data);
                         break;
 
+                    case 3:
+                    case 4:
                     case ContentLayout.CurrentVersion:
                         layout = Deserialize<ContentLayout>(filename);
+                        if (version >= 4)
+                        {
+                            MarkBuiltInEntries(layout);
+                        }
                         break;
 
                     default:
-                        throw Fail($"Unsupported ContentLayout.json version {version} (this version of UnityDataTool supports versions {Models.V2.ContentLayout.SchemaVersion} and {ContentLayout.CurrentVersion}).");
+                        throw Fail($"Unsupported ContentLayout.json version {version} (this version of UnityDataTool supports versions {Models.V2.ContentLayout.SchemaVersion} to {ContentLayout.CurrentVersion}).");
                 }
 
                 if (m_ImportedLayout != null)
@@ -96,6 +102,17 @@ namespace UnityDataTools.Analyzer.SQLite.Parsers
             catch (InvalidDataException e)
             {
                 throw Fail($"\"{filename}\" is not a valid ContentLayout: {e.Message}");
+            }
+        }
+
+        // From version 4 the layout no longer writes IsBuiltIn; the source type in the StableId carries it.
+        private static void MarkBuiltInEntries(ContentLayout layout)
+        {
+            var files = layout.SerializedFiles ?? [];
+            for (int i = 0; i < files.Length; ++i)
+            {
+                files[i].IsBuiltIn = ContentFileStableId.GetSourceType(files[i].StableId) ==
+                    ContentFileStableId.DefaultResourcesSourceType;
             }
         }
 

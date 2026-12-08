@@ -3,9 +3,11 @@
 //
 // See Documentation/contentlayout.md for further details.
 //
-// ContentLayout always represents the latest schema version (currently 3, written by Unity 6.7).
-// Older versions are preserved under a version-specific namespace: the version 2 schema (Unity 6.6)
-// is defined in ContentLayoutV2.cs as UnityDataTools.Models.V2.ContentLayout.
+// ContentLayout always represents the latest schema version (currently 5, written by Unity 7000.0).
+// It also reads versions 3 (Unity 6.7) and 4, which share its JSON shape. The version 2 schema
+// (Unity 6.6) is defined in ContentLayoutV2.cs as UnityDataTools.Models.V2.ContentLayout.
+using System;
+
 namespace UnityDataTools.Models
 {
     /// <summary>
@@ -33,6 +35,38 @@ namespace UnityDataTools.Models
     }
 
     /// <summary>
+    /// Reads the "cfid-&lt;guid&gt;-&lt;lfid&gt;-&lt;sourceType&gt;" form of <see cref="SerializedFileLayout.StableId"/>
+    /// written from layout version 4. See Documentation/contentlayout.md#stable-ids.
+    /// </summary>
+    public static class ContentFileStableId
+    {
+        public const string Prefix = "cfid-";
+
+        /// <summary>Source type of the built-in "unity default resources" entry.</summary>
+        public const int DefaultResourcesSourceType = 5;
+
+        // Also hard-coded in content_layout_serialized_files_view (ContentLayoutViews.sql).
+        public const string DefaultResourcesPath = "Library/unity default resources";
+
+        /// <summary>The source type at the end of the tuple, or -1 if the id is not in tuple form.</summary>
+        public static int GetSourceType(string stableId)
+        {
+            // The lfid can be negative, so the source type follows the last '-'.
+            if (stableId == null || !stableId.StartsWith(Prefix, StringComparison.Ordinal))
+                return -1;
+
+            var separator = stableId.LastIndexOf('-');
+            return int.TryParse(stableId.AsSpan(separator + 1), out var sourceType) ? sourceType : -1;
+        }
+
+        /// <summary>The resource path of a built-in entry. Version 3 already uses the path as the stable id.</summary>
+        public static string GetBuiltInPath(string stableId)
+        {
+            return stableId.StartsWith(Prefix, StringComparison.Ordinal) ? DefaultResourcesPath : stableId;
+        }
+    }
+
+    /// <summary>
     /// Describes a SerializedFile in the build output.
     /// </summary>
     public struct SerializedFileLayout
@@ -40,15 +74,17 @@ namespace UnityDataTools.Models
         /// <summary>Index of this entry inside <see cref="ContentLayout.SerializedFiles"/>.</summary>
         public int Index;
 
-        /// <summary>Stable identity hash of this SerializedFile, used to reference it from other
-        /// SerializedFiles in a way that doesn't break when the content changes. Computed from the
-        /// cluster or object identity of the source. For the synthetic built-in entry this is the
-        /// resource path instead.</summary>
+        /// <summary>Identity of this SerializedFile, used to reference it from other SerializedFiles in a
+        /// way that doesn't break when the content changes: the source tuple
+        /// "cfid-&lt;guid&gt;-&lt;lfid&gt;-&lt;sourceType&gt;" (see <see cref="ContentFileStableId"/>), identical to
+        /// the external reference paths in the built files. Version 3 uses an identity hash, or the
+        /// resource path for the built-in entry.</summary>
         public string StableId;
 
         /// <summary>True for synthetic entries representing built-in Unity resources that are not produced
         /// by the build (currently only "Library/unity default resources"); such entries resolve through
-        /// the PersistentManager at runtime and have no artifact. Only written when true; absent means false.</summary>
+        /// the PersistentManager at runtime and have no artifact. Not in the json since version 4, where
+        /// the source type identifies the entry.</summary>
         public bool IsBuiltIn;
 
         /// <summary>The source assets included in this SerializedFile.</summary>
@@ -127,6 +163,11 @@ namespace UnityDataTools.Models
         /// <summary>Size in bytes.</summary>
         public ulong Size;
 
+        /// <summary>True when the artifact must be stored uncompressed, also inside an archive or pack file,
+        /// so its bytes stay readable in place (e.g. audio and video data). Written from version 5, and
+        /// only when true.</summary>
+        public bool StoreUncompressed;
+
         /// <summary>Indices into <see cref="ContentLayout.BinaryArtifacts"/> identifying additional artifacts
         /// referenced from this one (e.g. mesh, audio).
         /// Note: this does not track references to other ContentFiles — those are recorded in
@@ -175,7 +216,11 @@ namespace UnityDataTools.Models
         //           indices into LoadableObjectIds. SerializedFiles entries carry StableId
         //           (the identity hash, no extension) instead of ID, and ArtifactIndex (index
         //           into BinaryArtifacts) instead of ContentHash.
-        public const int CurrentVersion = 3;
+        // v3 -> v4: StableId changed from the identity hash to the source tuple string
+        //           "cfid-<guid>-<lfid>-<sourceType>". IsBuiltIn removed: the built-in entry is a
+        //           tuple of source type DefaultResources.
+        // v4 -> v5: BinaryArtifacts entries carry StoreUncompressed, written only when true.
+        public const int CurrentVersion = 5;
 
         /// <summary>Schema version of the ContentLayout.json file.</summary>
         public int Version;
