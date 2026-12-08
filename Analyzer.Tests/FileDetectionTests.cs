@@ -358,6 +358,135 @@ public class FileDetectionTests
         Assert.That(metadata.SharedSubtrees, Is.Empty);
     }
 
+    // No Unity project can create data components yet, so these tests write the metadata
+    // section by hand: two objects (a GameObject and its data component) and the tables that
+    // follow the user information string.
+    private const long GameObjectFileID = 1;
+    private const long DataComponentFileID = 2;
+
+    private static MemoryStream WriteDataComponentMetadata(uint version, bool withPrefabFields)
+    {
+        const int headerSize = 48;
+        var stream = new MemoryStream();
+        var writer = new BinaryWriter(stream);
+        writer.Write(new byte[headerSize]);
+
+        void Align4()
+        {
+            while ((stream.Position - headerSize) % 4 != 0)
+                writer.Write((byte)0);
+        }
+
+        writer.Write(System.Text.Encoding.ASCII.GetBytes("7000.0.0a1\0"));
+        writer.Write(19u);              // target platform
+        writer.Write((byte)0);          // enableTypeTree
+        writer.Write(0);                // types
+
+        writer.Write(2);                // objects
+        foreach (long fileID in new[] { GameObjectFileID, DataComponentFileID })
+        {
+            Align4();
+            writer.Write(fileID);
+            writer.Write(0UL);          // byteStart
+            writer.Write(0u);           // byteSize
+            writer.Write(0);            // typeID
+        }
+
+        writer.Write(0);                // script types
+        writer.Write(0);                // externals
+        writer.Write(0);                // ref types
+        writer.Write(0);                // shared subtrees
+        writer.Write((byte)0);          // empty user information string
+
+        writer.Write(1);                // owner table
+        Align4();
+        writer.Write(DataComponentFileID);
+        writer.Write(GameObjectFileID);
+
+        if (version >= 28)
+        {
+            writer.Write(withPrefabFields ? 1 : 0);
+            if (withPrefabFields)
+            {
+                Align4();
+                writer.Write(DataComponentFileID);
+                if (version == 28)
+                    writer.Write(0x3Fu);    // hide flags
+                writer.Write(1);            // correspondingSourceOwner fileID
+                writer.Write(500L);         // correspondingSourceOwner pathID
+                writer.Write(10L);          // prefabInstance
+                writer.Write(11L);          // prefabAsset
+            }
+        }
+
+        stream.Position = 0;
+        return stream;
+    }
+
+    private static SerializedFileMetadata ParseDataComponentMetadata(uint version, bool withPrefabFields)
+    {
+        using var stream = WriteDataComponentMetadata(version, withPrefabFields);
+        var headerInfo = new SerializedFileInfo
+        {
+            Version = version,
+            MetadataSize = (ulong)stream.Length - 48,
+            DataOffset = (ulong)stream.Length,
+            FileSize = (ulong)stream.Length,
+        };
+
+        Assert.IsTrue(SerializedFileDetector.TryParseMetadata(stream, headerInfo, out var metadata, out var errorMessage), errorMessage);
+        Assert.That(stream.Position, Is.EqualTo(stream.Length), "The data component tables end the metadata section");
+        return metadata;
+    }
+
+    [TestCase(27u, false)]
+    [TestCase(28u, false)]
+    [TestCase(29u, false)]
+    [TestCase(29u, true)]
+    public void TryParseMetadata_DataComponentOwnerTable(uint version, bool withPrefabFields)
+    {
+        var metadata = ParseDataComponentMetadata(version, withPrefabFields);
+
+        Assert.That(metadata.ObjectList.Length, Is.EqualTo(2));
+        Assert.That(metadata.DataComponents.Length, Is.EqualTo(1));
+        Assert.That(metadata.DataComponents[0].FileID, Is.EqualTo(DataComponentFileID));
+        Assert.That(metadata.DataComponents[0].OwnerFileID, Is.EqualTo(GameObjectFileID));
+    }
+
+    [Test]
+    public void TryParseMetadata_V29_ReadsDataComponentPrefabFields()
+    {
+        var dataComponent = ParseDataComponentMetadata(29, withPrefabFields: true).DataComponents[0];
+
+        Assert.That(dataComponent.CorrespondingSourceOwnerFileID, Is.EqualTo(1));
+        Assert.That(dataComponent.CorrespondingSourceOwnerPathID, Is.EqualTo(500));
+        Assert.That(dataComponent.PrefabInstanceFileID, Is.EqualTo(10));
+        Assert.That(dataComponent.PrefabAssetFileID, Is.EqualTo(11));
+    }
+
+    // Unity skips the Prefab fields of a version 28 file, because their rows also held the hide flags
+    // that version 29 moved into the payload.
+    [Test]
+    public void TryParseMetadata_V28_IgnoresDataComponentPrefabFields()
+    {
+        var dataComponent = ParseDataComponentMetadata(28, withPrefabFields: true).DataComponents[0];
+
+        Assert.That(dataComponent.OwnerFileID, Is.EqualTo(GameObjectFileID));
+        Assert.That(dataComponent.PrefabInstanceFileID, Is.EqualTo(0));
+        Assert.That(dataComponent.PrefabAssetFileID, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void TryParseMetadata_BeforeVersion27_HasNoDataComponents()
+    {
+        var testFile = Path.Combine(m_TestDataPath, "PlayerWithTypeTreesV26", "sharedassets1.assets");
+
+        Assert.IsTrue(SerializedFileDetector.TryDetectSerializedFile(testFile, out var headerInfo));
+        Assert.IsTrue(SerializedFileDetector.TryParseMetadata(testFile, headerInfo, out var metadata, out _));
+
+        Assert.That(metadata.DataComponents, Is.Empty);
+    }
+
     [Test]
     public void TryParseMetadata_V22PrefabWithSerializedReference_ReturnsExpectedTypeTreeData()
     {
