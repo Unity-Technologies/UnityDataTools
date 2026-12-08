@@ -1,6 +1,6 @@
 # LeadingEdge test project
 
-A Unity project that tracks the newest Unity version (currently 6000.7.0f1) and is updated proactively so UnityDataTools can be tested against the latest build features - for example Content Directory builds and serialized `Dictionary<,>` fields.
+A Unity project that tracks the newest Unity version (currently 7000.0.0b2) and is updated proactively so UnityDataTools can be tested against the latest build features - for example Content Directory builds and serialized `Dictionary<,>` fields.
 
 Its build scripts produce the reference output checked in at `TestCommon/Data/LeadingEdgeBuilds` (see that folder's `AGENTS.md`). To update it, rebuild with the scripts below and check in the results.
 
