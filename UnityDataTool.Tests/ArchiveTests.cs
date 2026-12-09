@@ -559,4 +559,28 @@ BuildPlayer-OtherScene
         Assert.IsTrue(extractedFile.Exists, $"Expected file not found: {entryName}");
         Assert.AreEqual(expectedSize, extractedFile.Length);
     }
+
+    // In a compressed archive, reading at the end of the last file fails instead of returning 0 bytes.
+    // A copy block size equal to the file size makes the copy end exactly on a block boundary,
+    // as extracting a large file whose size is a multiple of the default block size does.
+    [TestCase("PlayerDataCompressed/data.unity3d", "level0")]
+    [TestCase("contentdirectory-zstd/content0.archive", "57c4c06634292c7a29331bb7099856cb.json")]
+    public void CopyFile_LastFileEndsOnBlockBoundary_CopiesWholeFile(string archivePath, string entryName)
+    {
+        UnityFileSystem.Init();
+        try
+        {
+            using var archive = UnityFileSystem.MountArchive(Path.Combine(m_TestDataFolder, archivePath), "/");
+            var node = archive.Nodes.Single(n => n.Path == entryName);
+            var dest = Path.Combine(m_TestOutputFolder, entryName);
+
+            Archive.ArchiveTool.CopyFile("/" + entryName, dest, (int)node.Size);
+
+            Assert.AreEqual(node.Size, new FileInfo(dest).Length);
+        }
+        finally
+        {
+            UnityFileSystem.Cleanup();
+        }
+    }
 }
