@@ -424,22 +424,24 @@ public static class ArchiveTool
         }
     }
 
-    static void CopyFile(string source, string dest)
+    internal static void CopyFile(string source, string dest, int blockSize = 256 * 1024)
     {
         using var sourceFile = UnityFileSystem.OpenFile(source);
         // Create the containing directory if it doesn't exist.
         Directory.CreateDirectory(Path.GetDirectoryName(dest));
         using var destFile = new FileStream(dest, FileMode.Create);
 
-        const int blockSize = 256 * 1024;
         var buffer = new byte[blockSize];
-        long actualSize;
 
-        do
+        // Stop at the known size: reading at end of file can return an error instead of 0 bytes.
+        long remaining = sourceFile.GetSize();
+        while (remaining > 0)
         {
-            actualSize = sourceFile.Read(blockSize, buffer);
+            long actualSize = sourceFile.Read(Math.Min(blockSize, remaining), buffer);
+            if (actualSize == 0)
+                break;
             destFile.Write(buffer, 0, (int)actualSize);
+            remaining -= actualSize;
         }
-        while (actualSize == blockSize);
     }
 }
