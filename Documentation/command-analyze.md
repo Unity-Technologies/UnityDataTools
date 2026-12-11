@@ -11,7 +11,7 @@ UnityDataTool analyze <paths>... [options]
 | Option | Description | Default |
 |--------|-------------|---------|
 | `<paths>...` | One or more files or directories to analyze. Directories are scanned; files are analyzed directly. | *(required)* |
-| `-o, --output-file <file>` | Output database filename | `database.db` |
+| `-o, --output-file <file>` | Path of the output database file | `database.db` |
 | `-p, --search-pattern <pattern>` | File search pattern applied when scanning directories (`*` and `?` supported) | `*` |
 | `-s, --skip-references` | Do not extract references (smaller DB, no `refs` table). CRC is still computed. | `false` |
 | `--skip-crc` | Skip the CRC32 checksum calculation (faster; `objects.crc32` will be 0) | `false` |
@@ -24,7 +24,9 @@ There is no way to append to an existing database, so every file you want in the
 included in a single `analyze` invocation. Pass multiple paths to combine files from more than one
 location into the same database.
 
-If the output file already exists it is replaced.
+If the output file already exists it is replaced. When the analysis succeeds, the full path of the
+database is printed at the end of the output. If no file could be analyzed, the empty database is
+discarded and the command fails.
 
 When comparing builds, give each one its own `-o` path so an earlier build's database is not lost.
 See [Comparing builds](comparing-builds.md).

@@ -193,6 +193,10 @@ public class AnalyzerTool
 
         timer.Stop();
         Console.WriteLine();
+        if (countSuccess > 0)
+        {
+            Console.WriteLine($"Database: {Path.GetFullPath(m_Options.DatabaseName)}");
+        }
         Console.WriteLine($"Total time: {(timer.Elapsed.TotalMilliseconds / 1000.0):F3} s");
 
         if (countSuccess > 0)

@@ -90,7 +90,7 @@ shows patterns for diffing them).
 **TypeTrees are required.** Object contents can only be interpreted when the files contain TypeTree
 metadata. AssetBundles include it by default; Player builds do not, so analyzing a Player build
 typically reports `Files without TypeTrees` and those files contribute nothing to the database (a
-run where every file is skipped produces a valid but empty database). To analyze Player data, build
+run where every file is skipped fails and leaves no database). To analyze Player data, build
 with the `ForceAlwaysWriteTypeTrees` diagnostic switch — see
 [Player Build Format](playerbuild-format.md).
 

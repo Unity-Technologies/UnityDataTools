@@ -1,7 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.CommandLine;
+using System.CommandLine.Builder;
+using System.CommandLine.Help;
 using System.CommandLine.Invocation;
+using System.CommandLine.Parsing;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
 using UnityDataTools.Analyzer;
@@ -30,14 +35,19 @@ public static class Program
         rootCommand.AddCommand(BuildArchiveCommand());
         rootCommand.AddCommand(BuildSerializedFileCommand());
 
-        var r = await rootCommand.InvokeAsync(args);
+        var parser = new CommandLineBuilder(rootCommand)
+            .UseDefaults()
+            .UseHelp(ctx => ctx.HelpBuilder.CustomizeLayout(HelpLayout))
+            .Build();
+
+        var r = await parser.InvokeAsync(args);
 
         UnityFileSystem.Cleanup();
 
         return r;
     }
 
-    static string BuildRootDescription()
+    static string GetVersion()
     {
         var version = Assembly.GetExecutingAssembly()
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
@@ -49,12 +59,22 @@ public static class Program
         if (plusIndex >= 0)
             version = version.Substring(0, plusIndex);
 
+        return version;
+    }
+
+    static string DocumentationUrl(string version, string page)
+    {
         // Release builds have a bare version (e.g. "2.1.0") matching a git tag, so their
         // documentation link can be pinned to the matching docs. Dev builds carry a pre-release
         // suffix (e.g. "2.2.0-dev") and link to the latest docs on main instead.
         var docsRef = version.Contains('-') || version == "unknown" ? "main" : $"v{version}";
-        var documentationUrl =
-            $"https://github.com/Unity-Technologies/UnityDataTools/blob/{docsRef}/Documentation/unitydatatool.md";
+        return $"https://github.com/Unity-Technologies/UnityDataTools/blob/{docsRef}/Documentation/{page}";
+    }
+
+    static string BuildRootDescription()
+    {
+        var version = GetVersion();
+        var documentationUrl = DocumentationUrl(version, "unitydatatool.md");
 
         return
             "UnityDataTool inspects and analyzes Unity file formats, for example the content formats for AssetBundles, " +
@@ -66,6 +86,25 @@ public static class Program
             $"Version: {version}";
     }
 
+    // The command list in the root help shows each description, so the analyze database
+    // guidance is a separate section shown only by 'analyze --help'.
+    static IEnumerable<HelpSectionDelegate> HelpLayout(HelpContext context)
+    {
+        var layout = HelpBuilder.Default.GetLayout().ToList();
+
+        // Index 1 is right after the description section.
+        if (context.Command.Name == "analyze")
+            layout.Insert(1, hc => hc.Output.WriteLine(AnalyzeDatabaseHelp()));
+        return layout;
+    }
+
+    static string AnalyzeDatabaseHelp() =>
+        "Database:\n" +
+        "  Query the database with any SQLite client. The views (object_view, view_breakdown_by_type, ...)\n" +
+        "  are the easiest starting point. The schema is documented in Documentation/analyzer-schema.md,\n" +
+        "  included in the release zip and online at:\n" +
+        $"  {DocumentationUrl(GetVersion(), "analyzer-schema.md")}";
+
     static Command BuildAnalyzeCommand()
     {
         var pathArg = new Argument<FileSystemInfo[]>("paths",
@@ -75,7 +114,7 @@ public static class Program
         {
             Arity = ArgumentArity.OneOrMore
         }.ExistingOnly();
-        var oOpt = new Option<string>(aliases: new[] { "--output-file", "-o" }, description: "Filename of the output database", getDefaultValue: () => "database.db");
+        var oOpt = new Option<string>(aliases: new[] { "--output-file", "-o" }, description: "Path of the output database file. Replaced if it exists.", getDefaultValue: () => "database.db");
         var sOpt = new Option<bool>(aliases: new[] { "--skip-references", "-s" }, description: "Do not extract references");
         var scOpt = new Option<bool>(aliases: new[] { "--skip-crc" }, description: "Skip CRC checksum calculation");
         var rOpt = new Option<bool>(aliases: new[] { "--extract-references", "-r" }) { IsHidden = true };
@@ -88,7 +127,8 @@ public static class Program
             + "analyzed build is located automatically and its ContentLayout.json and build report are included in the analysis.")
             .ExistingOnly();
 
-        var analyzeCommand = new Command("analyze", "Analyze AssetBundles, SerializedFiles and build reports into a database.")
+        var analyzeCommand = new Command("analyze",
+            "Analyze AssetBundles, content directories, SerializedFiles and build reports into a SQLite database.")
         {
             pathArg,
             oOpt,
