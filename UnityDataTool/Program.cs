@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.CommandLine;
 using System.CommandLine.Builder;
 using System.CommandLine.Help;
@@ -28,25 +29,15 @@ public static class Program
         UnityFileSystem.Init();
 
         var rootCommand = new RootCommand(BuildRootDescription());
-        var analyzeCommand = BuildAnalyzeCommand();
-        rootCommand.AddCommand(analyzeCommand);
+        rootCommand.AddCommand(BuildAnalyzeCommand());
         rootCommand.AddCommand(BuildFindRefsCommand());
         rootCommand.AddCommand(BuildDumpCommand());
         rootCommand.AddCommand(BuildArchiveCommand());
         rootCommand.AddCommand(BuildSerializedFileCommand());
 
-        // The command list in the root help shows each description, so the analyze database
-        // guidance is a separate section shown only by 'analyze --help'.
         var parser = new CommandLineBuilder(rootCommand)
             .UseDefaults()
-            .UseHelp(ctx => ctx.HelpBuilder.CustomizeLayout(c =>
-            {
-                var layout = HelpBuilder.Default.GetLayout().ToList();
-                // Index 1 is right after the description section.
-                if (c.Command == analyzeCommand)
-                    layout.Insert(1, hc => hc.Output.WriteLine(AnalyzeDatabaseHelp()));
-                return layout;
-            }))
+            .UseHelp(ctx => ctx.HelpBuilder.CustomizeLayout(HelpLayout))
             .Build();
 
         var r = await parser.InvokeAsync(args);
@@ -93,6 +84,18 @@ public static class Program
             "Run 'UnityDataTool [command] --help' for detailed help on a specific command.\n\n" +
             $"Documentation: {documentationUrl}\n" +
             $"Version: {version}";
+    }
+
+    // The command list in the root help shows each description, so the analyze database
+    // guidance is a separate section shown only by 'analyze --help'.
+    static IEnumerable<HelpSectionDelegate> HelpLayout(HelpContext context)
+    {
+        var layout = HelpBuilder.Default.GetLayout().ToList();
+
+        // Index 1 is right after the description section.
+        if (context.Command.Name == "analyze")
+            layout.Insert(1, hc => hc.Output.WriteLine(AnalyzeDatabaseHelp()));
+        return layout;
     }
 
     static string AnalyzeDatabaseHelp() =>
