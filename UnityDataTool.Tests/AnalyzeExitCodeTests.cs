@@ -63,6 +63,7 @@ public class AnalyzeExitCodeTests
 
         Assert.AreEqual(1, exitCode);
         StringAssert.Contains(NothingAnalyzedMessage, output);
+        StringAssert.DoesNotContain("Database:", output);
         Assert.That(File.Exists(databasePath), Is.False, "Expected the overwritten database to be removed, not left empty");
     }
 
@@ -105,6 +106,18 @@ public class AnalyzeExitCodeTests
         StringAssert.Contains("Files without TypeTrees: 1", output);
         StringAssert.DoesNotContain(NothingAnalyzedMessage, output);
         Assert.That(File.Exists(databasePath), Is.True);
+    }
+
+    // Without -o the database goes to database.db in the current directory, so the full path is
+    // printed to show where it went.
+    [Test]
+    public async Task Analyze_Succeeds_PrintsFullDatabasePath()
+    {
+        var (exitCode, output) = await RunAnalyze(m_AssetBundlePath);
+
+        Assert.AreEqual(0, exitCode);
+        StringAssert.Contains($"Database: {Path.GetFullPath("database.db")}", output);
+        Assert.That(File.Exists(Path.Combine(m_TestOutputFolder, "database.db")), Is.True);
     }
 
     // A file from a newer Unity than this build understands used to surface as whatever went wrong
