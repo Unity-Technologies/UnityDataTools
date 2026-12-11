@@ -89,14 +89,19 @@ sits outside the archive while the manifest itself is inside it.
 
 ### Archives
 
-When the content is packed rather than written loose, it goes into a Unity Archive named
-`content0.archive`. The loader will mount additional archives if they are present, provided they follow
-sequential names — `content1.archive`, `content2.archive`, and so on — stopping at the first gap.
-`BuildPipeline.BuildContentDirectory()` itself only emits the single `content0.archive` containing all
-the content. The Addressables package, however, supports splitting the output into multiple archives
-based on a maximum-size heuristic. Custom tooling could also perform a loose build and then package the
-content into one or more archives as a post-processing "packaging" step, using
+When the content is packed rather than written loose, `BuildPipeline.BuildContentDirectory()` puts it
+all into a single Unity Archive named `content0.archive`. The Addressables package, however, supports
+splitting the output into multiple archives (`content0.archive`, `content1.archive`, ...) based on a
+maximum-size heuristic. Custom tooling could also perform a loose build and then package the content
+into one or more archives as a post-processing "packaging" step, using
 [`ContentBuildInterface.ArchiveAndCompress`](https://docs.unity3d.com/ScriptReference/Build.Content.ContentBuildInterface.ArchiveAndCompress.html).
+
+From Unity 6.7 onward, when a content directory is registered the loader mounts every file in the folder
+with the `.archive` extension (case-insensitive), whatever its name. Archives and loose files can be
+mixed in the same folder. Subfolders are not searched.
+
+In Unity 6.6 the loader only mounts archives with sequential names — `content0.archive`,
+`content1.archive`, `content2.archive`, and so on — stopping at the first gap in the numbering.
 
 Once all the archives are mounted, references between Content Files, and from Content Files to the
 `.resS`/`.resource` data files, resolve through the `cah:/` scheme exactly as they do for loose files.
