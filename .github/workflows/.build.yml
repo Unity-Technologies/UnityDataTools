@@ -58,13 +58,17 @@ jobs:
           -p:UseAppHost=true
           -o publish/${{ matrix.os }}/${{ matrix.arch }}-${{ env.environment }}
 
-      - name: Remove other platforms' native libraries and debug files
+      - name: Remove other platforms' native libraries and debug files, check this platform's library
         run: |
           dest="publish/${{ matrix.os }}/${{ matrix.arch }}-${{ env.environment }}"
           rm -f "$dest"/*.pdb
           for lib in UnityFileSystemApi.dll UnityFileSystemApi.dylib UnityFileSystemApi.so; do
             [ "$lib" = "${{ matrix.nativelib }}" ] || rm -f "$dest/$lib"
           done
+          if [ ! -f "$dest/${{ matrix.nativelib }}" ]; then
+            echo "::error::${{ matrix.nativelib }} is missing from the publish output"
+            exit 1
+          fi
         shell: bash
 
       - name: Add documentation to package
