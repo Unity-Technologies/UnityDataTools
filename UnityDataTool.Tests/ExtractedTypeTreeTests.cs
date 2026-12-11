@@ -1,4 +1,3 @@
-using System;
 using System.IO;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
@@ -69,27 +68,10 @@ public class ExtractedTypeTreeTests
     {
         var databasePath = SQLTestHelper.GetDatabasePath(m_TestOutputFolder);
 
-        using var swOut = new StringWriter();
-        using var swErr = new StringWriter();
-        var currentOut = Console.Out;
-        var currentErr = Console.Error;
-        try
-        {
-            Console.SetOut(swOut);
-            Console.SetError(swErr);
-
-            await Program.Main(new string[] { "analyze", m_DataFolder });
-
-            var output = swOut.ToString() + swErr.ToString();
-
-            Assert.That(output, Does.Contain("Failed files: 1"),
-                "Expected failure when analyzing without TypeTree data file");
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-            Console.SetError(currentErr);
-        }
+        var commandArgs = new string[] { "analyze", m_DataFolder };
+        var (_, stdOut, stdErr) = await ConsoleTestHelper.RunCapturingOutput(commandArgs);
+        var output = stdOut + stdErr;
+        Assert.That(output, Does.Contain("Failed files: 1"), "Expected failure when analyzing without TypeTree data file");
     }
 
     [Test]
