@@ -35,6 +35,9 @@
 
 UnityProjects/**/*.csproj
 UnityProjects/**/*.sln
+UnityProjects/**/*.slnx
+UnityProjects/**/NuGet.config
+UnityProjects/**/global.json
 UnityProjects/**/AssetBundles/
 UnityProjects/**/ProjectSettings/
 UnityProjects/**/UserSettings/

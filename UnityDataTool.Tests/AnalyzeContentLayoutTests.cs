@@ -10,12 +10,13 @@ namespace UnityDataTools.UnityDataTool.Tests;
 
 #pragma warning disable NUnit2005, NUnit2006
 
-// Tests the import of ContentLayout.json into the content_layout* tables (issue #99). Runs
-// against the version 3 ContentLayout.json of the LeadingEdge ContentDirectory reference build
+// Tests the import of ContentLayout.json into the content_layout* tables (issues #99, #159). Runs
+// against the version 5 ContentLayout.json of the LeadingEdge ContentDirectory reference build
 // (see UnityProjects/LeadingEdge/Assets/Editor/BuildContentDirectory.cs), with ContentDirectoryRoot
 // as the single root asset. That build is regenerated with each new Unity version, so the expected
 // indices, hashes and row counts are read from the json (see LeadingEdgeTestData) rather than
-// hard-coded. The version 2 import is covered by AnalyzeContentLayoutV2Tests.
+// hard-coded. The version 2 and 3 imports are covered by AnalyzeContentLayoutV2Tests and
+// AnalyzeContentLayoutV3Tests.
 public class AnalyzeContentLayoutTests
 {
     private string m_TestOutputFolder;
@@ -60,7 +61,7 @@ public class AnalyzeContentLayoutTests
         // Header row identifying the imported layout.
         SQLTestHelper.AssertQueryInt(db, "SELECT COUNT(*) FROM content_layout", 1,
             "a single layout should be imported");
-        SQLTestHelper.AssertQueryInt(db, "SELECT version FROM content_layout", 3,
+        SQLTestHelper.AssertQueryInt(db, "SELECT version FROM content_layout", 5,
             "the layout schema version should be recorded");
         SQLTestHelper.AssertQueryString(db, "SELECT build_manifest_hash FROM content_layout",
             LeadingEdgeTestData.BuildManifestHash, "the BuildManifestHash should match BuildManifestHash.txt");
@@ -85,26 +86,32 @@ public class AnalyzeContentLayoutTests
         SQLTestHelper.AssertQueryInt(db, "SELECT COUNT(*) FROM content_layout_artifact_references",
             artifacts.Sum(a => ArrayLength(a, "ArtifactReferences")), "one row per artifact reference");
 
-        // The built-in entry keeps its human-readable path as the stable id and has no artifact.
+        // The built-in entry is a tuple of source type 5 (DefaultResources) with the reserved GUID of
+        // "unity default resources", and has no artifact. is_builtin is derived from the source type,
+        // so the builtin-extra file (an ObjectCluster with its own reserved GUID) is not built-in.
         SQLTestHelper.AssertQueryString(db,
             "SELECT stable_id FROM content_layout_serialized_files WHERE file_index = 0",
-            "Library/unity default resources", "the built-in entry should be at index 0");
+            "cfid-0000000000000000e000000000000000-0-5", "the built-in entry should be at index 0");
         SQLTestHelper.AssertQueryInt(db,
             "SELECT COUNT(*) FROM content_layout_serialized_files WHERE is_builtin = 1", 1,
             "the reference build has a single built-in entry");
+        SQLTestHelper.AssertQueryInt(db,
+            @"SELECT is_builtin FROM content_layout_serialized_files
+              WHERE stable_id = 'cfid-0000000000000000f000000000000000-0-1'", 0,
+            "the builtin-extra file is built by the build, so it is not a built-in entry");
         SQLTestHelper.AssertQueryInt(db,
             "SELECT COUNT(*) FROM content_layout_serialized_files WHERE is_builtin = 1 AND artifact_index IS NOT NULL", 0,
             "built-in entries have no artifact");
 
         // The ContentDirectoryRoot file and its dependencies, preserving the json array order. The
-        // stable id is the asset's GUID (from its .meta file), so it survives a rebuild.
+        // stable id is built from the asset's GUID (from its .meta file), so it survives a rebuild.
         var root = LeadingEdgeTestData.SerializedFileForAsset(layout, LeadingEdgeTestData.RootAssetPath);
         var rootIndex = root.GetProperty("Index").GetInt32();
         var rootDependencies = root.GetProperty("SerializedFileDependencies").EnumerateArray().Select(d => d.GetInt32()).ToArray();
         Assert.Greater(rootDependencies.Length, 1, "the root needs several dependencies for the order check to mean anything");
         SQLTestHelper.AssertQueryString(db,
             $"SELECT stable_id FROM content_layout_serialized_files WHERE file_index = {rootIndex}",
-            "52b43dad178849b42ac753005736e7bb", "stable id of the ContentDirectoryRoot file");
+            "cfid-52b43dad178849b42ac753005736e7bb-0-1", "stable id of the ContentDirectoryRoot file");
         SQLTestHelper.AssertQueryString(db,
             $@"SELECT ba.content_hash FROM content_layout_serialized_files f
               INNER JOIN content_layout_binary_artifacts ba ON ba.artifact_index = f.artifact_index
@@ -142,7 +149,7 @@ public class AnalyzeContentLayoutTests
                 WHERE serialized_file_index = {loadableReference.GetProperty("Index").GetInt32()} ORDER BY loadable_index)",
             string.Join(",", loadableDependencies), "loadable dependencies reference loadables by index");
 
-        // v3 layouts do not record the source asset path or source lfid of a loadable, so the
+        // Layouts from version 3 do not record the source asset path or source lfid of a loadable, so the
         // v2-only columns must not exist in this database.
         SQLTestHelper.AssertQueryInt(db,
             @"SELECT COUNT(*) FROM pragma_table_info('content_layout_loadable_objects')
@@ -166,8 +173,17 @@ public class AnalyzeContentLayoutTests
             "loadables cannot resolve to objects in a layout-only analyze");
 
         SQLTestHelper.AssertQueryInt(db, "SELECT COUNT(*) FROM content_layout_binary_artifacts WHERE category = 'contentfile'",
-            serializedFiles.Count(f => !(f.TryGetProperty("IsBuiltIn", out var builtIn) && builtIn.GetBoolean())),
+            serializedFiles.Count(f => f.GetProperty("ArtifactIndex").GetInt32() >= 0),
             "one contentfile artifact per non-built-in serialized file");
+
+        // Audio and video data is stored uncompressed (StoreUncompressed, written only when true).
+        SQLTestHelper.AssertQueryInt(db, "SELECT COUNT(*) FROM content_layout_binary_artifacts WHERE store_uncompressed = 1",
+            artifacts.Count(a => a.TryGetProperty("StoreUncompressed", out var flag) && flag.GetBoolean()),
+            "one store_uncompressed row per StoreUncompressed artifact");
+        SQLTestHelper.AssertQueryString(db,
+            @"SELECT GROUP_CONCAT(DISTINCT category) FROM (
+                SELECT category FROM content_layout_binary_artifacts_view WHERE store_uncompressed = 1 ORDER BY category)",
+            "audio,video", "the audio and video artifacts are stored uncompressed");
         SQLTestHelper.AssertQueryString(db,
             "SELECT filename FROM content_layout_binary_artifacts_view WHERE category = 'manifest'",
             LeadingEdgeTestData.BuildManifestHash + ".json", "the artifact filename is derived from the category");
@@ -309,8 +325,8 @@ public class AnalyzeContentLayoutTests
         Assert.Greater(SQLTestHelper.QueryInt(db,
             @"SELECT COUNT(*) FROM dangling_refs d
               INNER JOIN serialized_files sf ON sf.id = d.serialized_file
-              WHERE sf.name LIKE '%.cfid'"), 0,
-            "without the layout, cross-file references dangle on their .cfid placeholders");
+              WHERE sf.name LIKE 'cfid-%'"), 0,
+            "without the layout, cross-file references dangle on their stable id placeholders");
     }
 
     [Test]

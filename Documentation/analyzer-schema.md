@@ -688,6 +688,7 @@ Any schema change - a new or changed table, view or column - must bump the pragm
 | 12 | Added the `video_clips` table and `video_clip_view`; a VideoClip's `size` includes its video data ([#165](https://github.com/Unity-Technologies/UnityDataTools/issues/165)) |
 | 13 | Added the `stream_data` table, `stream_data_view` and `stream_data_files_view`; every object's `size` includes its `.resS` / `.resource` data, not only the types with a type-specific table ([#167](https://github.com/Unity-Technologies/UnityDataTools/issues/167)) |
 | 14 | Cubemaps are in the `textures` table and `texture_view`; new `image_count` column ([#168](https://github.com/Unity-Technologies/UnityDataTools/issues/168)) |
+| 15 | `store_uncompressed` column on `content_layout_binary_artifacts` and `content_layout_binary_artifacts_view` (ContentLayout.json version 5, Unity 7000.0) ([#159](https://github.com/Unity-Technologies/UnityDataTools/issues/159)) |
 
 ## Related documentation
 

@@ -108,6 +108,16 @@ version 32, so a future TypeTree change no longer bumps the file version. `seria
 -f Json` reports each type's stamp as `typeTreeFormatVersion`: files before version 23 have no
 stamp and report 0, version 23 files report 23, and 6.7 files report 32 or higher.
 
+#### What changed in Unity 7000.0
+
+Unity 7000.0 writes SerializedFile version 29. Versions 27 to 29 add data structures to the
+metadata for data components. Content without data components is unchanged apart from the version
+number.
+
+The TypeTree format is at version 35 in 7000.0. From version 35, Unity computes the TypeTree structure
+hash (`typeTreeStructureHash` in `serialized-file metadata -f Json`) with XXH3 instead of MD4. A type built with 7000.0
+therefore has a different hash than the same type built with 6.7, even when its fields are the same.
+
 #### Extracted Typetrees
 
 Starting with Unity 6.5 and Addressables 2.9 it is possible to extract the TypeTrees from all the SerializedFiles in an Addressable build into a shared file.  This can reduce the size of the build output, because the TypeTree information is no longer duplicated in each file.

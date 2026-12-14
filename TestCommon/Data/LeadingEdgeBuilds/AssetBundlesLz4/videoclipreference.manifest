@@ -1,16 +1,16 @@
 ManifestFileVersion: 0
-UnityVersion: 6000.7.0f1
-CRC: 3848728780
+UnityVersion: 7000.0.0b2
+CRC: 3661049551
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 3140cb265b467884ccceb1dcc7fbc87d
+    Hash: 09e8ad1cd3d8c2810719bb812b5b2f01
   TypeTreeHash:
     serializedVersion: 2
-    Hash: 01c8c316400c95dbdfbf56cc4050760e
+    Hash: fbebab1c0a0a3268ea903da138069379
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: ea49a74f307ae8b831a3554ad8b7c669
+    Hash: bb93123aa8e6af3aa78e46f33367e7c8
 HashAppended: 0
 ClassTypes:
 - Class: 114
@@ -23,5 +23,5 @@ SerializeReferenceClassIdentifiers: []
 Assets:
 - Assets/ScriptableObjects/VideoClipReference.asset
 Dependencies:
-- C:/UnitySrc/UnityDataTools/UnityProjects/LeadingEdge/../../TestCommon/Data/LeadingEdgeBuilds/AssetBundlesLz4/basic_clip_no_audio_160_100_1_1_50_100_h264
-- C:/UnitySrc/UnityDataTools/UnityProjects/LeadingEdge/../../TestCommon/Data/LeadingEdgeBuilds/AssetBundlesLz4/clip_audio_eng_stereo_fra_mono_160_100_1_1_25_50_h264
+- C:/UnitySrc/UnityDataTools4/UnityProjects/LeadingEdge/../../TestCommon/Data/LeadingEdgeBuilds/AssetBundlesLz4/basic_clip_no_audio_160_100_1_1_50_100_h264
+- C:/UnitySrc/UnityDataTools4/UnityProjects/LeadingEdge/../../TestCommon/Data/LeadingEdgeBuilds/AssetBundlesLz4/clip_audio_eng_stereo_fra_mono_160_100_1_1_25_50_h264

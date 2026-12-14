@@ -71,7 +71,8 @@ public class TypeTreeInfo
 
     /// <summary>
     /// Hash of the TypeTree structure (field names, types, byte sizes, alignment flags),
-    /// computed via MD4 over the node graph. Used to detect type schema changes between
+    /// computed via MD4 over the node graph (XXH3 from TypeTree format version 35, Unity 7000.0).
+    /// Used to detect type schema changes between
     /// the version stored in the file and the current runtime type, and to deduplicate
     /// type entries when writing serialized files.  Sometimes referred to as the "OldTypeHash"
     /// because it refers to the type at the time it was serialized, which might be older than
@@ -196,6 +197,32 @@ public class SharedSubtreeInfo
 }
 
 /// <summary>
+/// One data component recorded in the metadata (version >= 27, kDataComponentOwners). Data components
+/// share one persistent type ID, and their payload does not contain their owner GameObject; the
+/// metadata records it instead. The Prefab fields (version >= 29) are editor-only and are zero in
+/// built content.
+/// </summary>
+public class DataComponentInfo
+{
+    public long FileID { get; set; }
+
+    /// <summary>
+    /// The GameObject that owns the data component. Always an object of the same file.
+    /// </summary>
+    public long OwnerFileID { get; set; }
+
+    /// <summary>
+    /// The owner GameObject of the corresponding source data component, which can be in another
+    /// file. FileID 0 = this file; 1+ = 1-based index into the externals list.
+    /// </summary>
+    public int CorrespondingSourceOwnerFileID { get; set; }
+    public long CorrespondingSourceOwnerPathID { get; set; }
+
+    public long PrefabInstanceFileID { get; set; }
+    public long PrefabAssetFileID { get; set; }
+}
+
+/// <summary>
 /// Information extracted from the beginning of a Unity SerializedFile metadata section.
 /// </summary>
 public class SerializedFileMetadata
@@ -256,6 +283,11 @@ public class SerializedFileMetadata
     /// Summary of each shared subtree entry. Empty array for files with version &lt; 26.
     /// </summary>
     public SharedSubtreeInfo[] SharedSubtrees { get; set; } = Array.Empty<SharedSubtreeInfo>();
+
+    /// <summary>
+    /// Data components recorded in the file, in fileID order. Empty array for files with version &lt; 27.
+    /// </summary>
+    public DataComponentInfo[] DataComponents { get; set; } = Array.Empty<DataComponentInfo>();
 }
 
 /// <summary>
@@ -301,10 +333,10 @@ public static class SerializedFileDetector
     // Older files have format differences that we do not attempt to support.
     private const uint MinMetadataParseVersion = 19;
 
-    // Maximum version for metadata section parsing (kSharedSubtreeSupport = 26, Unity 6000.7).
+    // Maximum version for metadata section parsing (kDataComponentHideFlagsInPayload = 29, Unity 7000.0).
     // Files newer than this version may have an unknown format and cannot be parsed safely.
     // Public so that callers and tests can report or check the ceiling without repeating the number.
-    public const uint MaxMetadataParseVersion = 26;
+    public const uint MaxMetadataParseVersion = 29;
 
     // Reasonable version range for SerializedFiles
     // Unity versions currently use values in the 20s-30s range
@@ -327,6 +359,9 @@ public static class SerializedFileDetector
     // TypeTree blob onto its own version number space and 25 moves the [SerializeReference] registry
     // into the object's data, neither of which this parser reads.
     private const uint SharedSubtreeSupportVersion = 26;     // Shared subtree table follows m_RefTypes
+    private const uint DataComponentOwnersVersion = 27;      // Data component owner table follows the user information string
+    private const uint DataComponentPrefabFieldsVersion = 28; // Data component Prefab fields table follows the owner table
+    private const uint DataComponentHideFlagsInPayloadVersion = 29; // Prefab fields rows lose their hide flags
 
     // Per-type-entry constants
     private const int MonoBehaviourClassID = 114;    // persistentTypeID for MonoBehaviour
@@ -863,12 +898,79 @@ public static class SerializedFileDetector
                 };
             }
             metadata.SharedSubtrees = subtrees;
+
+            if (version < DataComponentOwnersVersion)
+                return;
+
+            BinaryFileHelper.ReadNullTermString(reader);  // user information (empty in practice)
+            metadata.DataComponents = ReadDataComponents(reader, version, swap, metadataOffset);
         }
         catch
         {
             // Best-effort: leave metadata partially populated with whatever was parsed
             // successfully before the failure.
         }
+    }
+
+    /// <summary>
+    /// Reads the data component tables that end the metadata section (version >= 27).
+    ///
+    /// Layout:
+    ///   [int32 ownerCount]
+    ///   ownerCount x { [align 4] [int64 fileID] [int64 ownerFileID] }
+    ///   version >= 28:
+    ///   [int32 prefabFieldsCount]   (only data components with a Prefab field set)
+    ///   prefabFieldsCount x {
+    ///     [align 4] [int64 fileID]
+    ///     [uint32 hideFlags]        (version 28 only)
+    ///     [int32 correspondingSourceOwner fileID] [int64 correspondingSourceOwner pathID]
+    ///     [int64 prefabInstanceFileID] [int64 prefabAssetFileID] }
+    /// </summary>
+    private static DataComponentInfo[] ReadDataComponents(BinaryReader reader, uint version, bool swap, long metadataOffset)
+    {
+        Stream stream = reader.BaseStream;
+
+        int ownerCount = BinaryFileHelper.ReadInt32(reader, swap);
+        var dataComponents = new DataComponentInfo[ownerCount];
+        for (int i = 0; i < ownerCount; i++)
+        {
+            BinaryFileHelper.AlignTo4(stream, metadataOffset);
+            dataComponents[i] = new DataComponentInfo
+            {
+                FileID = BinaryFileHelper.ReadInt64(reader, swap),
+                OwnerFileID = BinaryFileHelper.ReadInt64(reader, swap),
+            };
+        }
+
+        if (version < DataComponentPrefabFieldsVersion)
+            return dataComponents;
+
+        int prefabFieldsCount = BinaryFileHelper.ReadInt32(reader, swap);
+        for (int i = 0; i < prefabFieldsCount; i++)
+        {
+            BinaryFileHelper.AlignTo4(stream, metadataOffset);
+            long fileID = BinaryFileHelper.ReadInt64(reader, swap);
+            if (version < DataComponentHideFlagsInPayloadVersion)
+                BinaryFileHelper.ReadUInt32(reader, swap);
+            int sourceOwnerFileID = BinaryFileHelper.ReadInt32(reader, swap);
+            long sourceOwnerPathID = BinaryFileHelper.ReadInt64(reader, swap);
+            long prefabInstanceFileID = BinaryFileHelper.ReadInt64(reader, swap);
+            long prefabAssetFileID = BinaryFileHelper.ReadInt64(reader, swap);
+
+            // Unity ignores the Prefab fields of a version 28 file, so they are not reported either.
+            if (version < DataComponentHideFlagsInPayloadVersion)
+                continue;
+
+            var entry = Array.Find(dataComponents, d => d.FileID == fileID);
+            if (entry == null)
+                continue;
+            entry.CorrespondingSourceOwnerFileID = sourceOwnerFileID;
+            entry.CorrespondingSourceOwnerPathID = sourceOwnerPathID;
+            entry.PrefabInstanceFileID = prefabInstanceFileID;
+            entry.PrefabAssetFileID = prefabAssetFileID;
+        }
+
+        return dataComponents;
     }
 
     /// <summary>

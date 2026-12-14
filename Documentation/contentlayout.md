@@ -48,12 +48,21 @@ The file uses a few terms consistently:
 
 ### Stable ids
 
-Each serialized file has a **stable id**: an identity hash used to reference the file from other
-serialized files in a way that doesn't break when its content changes (unlike the content hash,
-which names the produced artifact and changes with every content change). Inside the built files,
-the external reference tables list these ids with a `.cfid` extension as symbolic placeholder names —
-see [Content Directory Format](contentdirectory-format.md). The synthetic built-in entry uses its
-resource path (`Library/unity default resources`) as its stable id.
+Each serialized file has a **stable id**, used to reference the file from other serialized files in
+a way that doesn't break when its content changes (unlike the content hash, which names the produced
+artifact and changes with every content change). Inside the built files, the external reference
+tables list these ids as symbolic placeholder names — see
+[Content Directory Format](contentdirectory-format.md).
+
+From version 4 (Unity 7000.0) the stable id names the source the file was built from:
+`cfid-<guid>-<lfid>-<sourceType>`, for example `cfid-52b43dad178849b42ac753005736e7bb-0-1`. The
+external reference tables hold the same string. `<guid>` is the source asset's GUID, `<lfid>` is the
+object's local file id for files holding a single object (else `0`, and it can be negative), and
+`<sourceType>` is a single digit: 1 for a cluster of GameObjects and Components (a Scene or Prefab),
+2 or 3 for a single object, and 5 for the built-in `unity default resources` entry.
+
+In version 3 (Unity 6.7) the stable id is an identity hash, which the built files reference with a
+`.cfid` extension, and the built-in entry uses its resource path (`Library/unity default resources`).
 
 ### Binary artifacts
 
@@ -72,9 +81,16 @@ To find every artifact required to load a serialized file, follow its `Serialize
 
 The schema is subject to change. The `Version` field records the schema version of the file, independently of the Unity version that produced it. When the schema changes, the version number increments.
 
-[`ContentLayout.cs`](../UnityDataModels/ContentLayout.cs) always represents the latest schema version (currently version 3, written by Unity 6.7). The version 2 schema written by Unity 6.6 remains available as a reference definition in [`ContentLayoutV2.cs`](../UnityDataModels/ContentLayoutV2.cs) (namespace `UnityDataTools.Models.V2`).
+[`ContentLayout.cs`](../UnityDataModels/ContentLayout.cs) always represents the latest schema version and also reads the older versions with the same JSON shape (3 and 4). The version 2 schema remains available as a reference definition in [`ContentLayoutV2.cs`](../UnityDataModels/ContentLayoutV2.cs) (namespace `UnityDataTools.Models.V2`). The [`analyze` command](command-analyze.md) accepts all of these versions and imports them into the same database schema (see [ContentLayout in the Analyze Database](contentlayout-database.md)).
 
-The [`analyze` command](command-analyze.md) accepts versions 2 and 3, importing both into the same database schema (see [ContentLayout in the Analyze Database](contentlayout-database.md)). Version 3 made these changes relative to version 2:
+| Version | Written by | Changes from the previous version |
+|---|---|---|
+| 2 | Unity 6.6 | |
+| 3 | Unity 6.7 | Files and loadables are referenced by array index; see the list below. |
+| 4 | Unity 7000.0 alpha builds | `StableId` is the `cfid-` source tuple instead of the identity hash (see [Stable ids](#stable-ids)). `IsBuiltIn` removed. |
+| 5 | Unity 7000.0 | `StoreUncompressed` on `BinaryArtifacts`, true for artifacts that are never compressed (audio and video data). |
+
+Version 3 made these changes relative to version 2:
 
 * `SerializedFiles` entries carry `StableId` (the bare identity hash, no `.cfid` extension) instead of `ID`, and `ArtifactIndex` (the index of the file's artifact in `BinaryArtifacts`, `-1` for the built-in entry) instead of `ContentHash`.
 * `LoadableDependencies` and `RootAssets` reference loadables as indices into `LoadableObjectIds` instead of `ObjectIdHash` strings, and `ObjectIdHash` itself was removed.
