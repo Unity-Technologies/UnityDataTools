@@ -99,17 +99,6 @@ ORDER BY guid;
 All the files built from one asset share its GUID, so this groups them together, for example the
 Sprite and Texture2D files of a texture (source type 2, one object per file).
 
-## Uncompressed data files (layout only, Unity 7000.0)
-
-The artifacts that are never compressed, even inside an archive:
-
-```sql
-SELECT category, COUNT(*) AS count, SUM(size) AS bytes
-FROM content_layout_binary_artifacts
-WHERE store_uncompressed = 1
-GROUP BY category;
-```
-
 ## Checking reference resolution (layout + content)
 
 When the layout was part of the analyze, the references between Content Files are resolved, so the

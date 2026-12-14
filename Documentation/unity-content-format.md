@@ -110,14 +110,9 @@ stamp and report 0, version 23 files report 23, and 6.7 files report 32 or highe
 
 #### What changed in Unity 7000.0
 
-Unity 7000.0 writes SerializedFile version 29. Versions 27 to 29 all concern *data components*, a
-new kind of component that is stored as plain data on its GameObject. Every data component in a
-file shares the same persistent type ID (`0x7C90B5B4`), and its TypeTree describes the actual type.
-Up to version 26 a data component's payload started with a reference to its owner GameObject. From
-version 27 the payload holds only what its TypeTree describes, and the metadata records the owner in a
-table after the user information string. A second table (version 28 onwards) holds editor-only
-Prefab fields, so it is empty in built content. Content without data components, which is all
-content that a normal project builds today, is unchanged apart from the version number.
+Unity 7000.0 writes SerializedFile version 29. Versions 27 to 29 add data structures to the
+metadata for data components. Content without data components is unchanged apart from the version
+number.
 
 The TypeTree format is at version 35 in 7000.0. From version 35, Unity computes the TypeTree structure
 hash (`typeTreeStructureHash` in `serialized-file metadata -f Json`) with XXH3 instead of MD4. A type built with 7000.0

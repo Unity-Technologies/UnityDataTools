@@ -119,8 +119,12 @@ few grouping rules shape the result:
   File, just as they are represented in the Editor (see [Scenes](#scenes) below).
 - **Assets with sub-assets** are split across multiple Content Files. For example an FBX is separated
   so that the component hierarchy and the meshes land in different files.
-- **Scripts**: in Unity 6.6 and 6.7 all the `MonoScript` objects in the build share a single Content
-  File. From Unity 7000.0 each Content File holds the `MonoScript` objects its own objects use.
+- **Scripts**: a `MonoScript` records the class name, namespace and assembly of a MonoBehaviour or
+  ScriptableObject. In Unity 6.6 and 6.7 all the `MonoScript` objects in the build share a single
+  Content File. From Unity 7000.0 each Content File holds a copy of the `MonoScript` objects its own
+  objects use. The objects are tiny, so repeating them costs little. A Content File per `MonoScript`
+  would add a lot of overhead for very little data, and the single shared file was a dependency of
+  almost everything that changed whenever any script changed.
 - **Circular direct references are best avoided.** How a cycle shows up in the build output depends
   on the Unity version — see [Circular references](#circular-references) below.
 

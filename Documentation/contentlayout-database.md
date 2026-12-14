@@ -37,8 +37,8 @@ One row per serialized file (`.cf` Content File) of the build.
 | Column | Type | Description |
 |---|---|---|
 | `file_index` | INTEGER | The json array index. How every other `content_layout` table names a file. Primary key. |
-| `stable_id` | TEXT | The id used to reference this file from other files, as written in the json (see [Stable ids](contentlayout.md#stable-ids)). From layout version 4 the source tuple `cfid-<guid>-<lfid>-<sourceType>`, equal to the external reference paths in the built files. In older layouts the identity hash (stored without the `.cfid` extension that v2 layouts carry), or the built-in path for built-ins. |
-| `is_builtin` | INTEGER | 1 for a built-in entry, which is not a file produced by this build. From layout version 4 it is derived from the stable id (source type 5, DefaultResources). |
+| `stable_id` | TEXT | The id used to reference this file from other files (see [Stable ids](contentlayout.md#stable-ids)). Its form depends on the layout version, see [Layout version differences](#layout-version-differences). |
+| `is_builtin` | INTEGER | 1 for a built-in entry, which is not a file produced by this build. |
 | `artifact_index` | INTEGER | References `content_layout_binary_artifacts.artifact_index`, whose `content_hash` gives the filename (`content_hash \|\| '.cf'` — `content_layout_serialized_files_view` derives it). NULL for built-ins. |
 | `serialized_file` | INTEGER | [`serialized_files.id`](analyzer-schema.md#serialized_files), connecting the layout to the analyzed objects. NULL for built-ins. See [below](#analyzing-the-layout-with-or-without-the-build-content) for what the referenced row contains when the build content was not analyzed. |
 
@@ -118,7 +118,7 @@ Every artifact of the build output. This is the standard place to find artifact 
 | `content_hash` | TEXT | The on-disk filename is this plus an extension derived from `category`; `content_layout_binary_artifacts_view` adds it. |
 | `category` | TEXT | One of `texture`, `mesh` (both `.resS`), `audio`, `video` (both `.resource`), `contentfile` (`.cf`) or `manifest` (`.json`). |
 | `size` | INTEGER | Size of the artifact in bytes. |
-| `store_uncompressed` | INTEGER | 1 when the artifact is never compressed, even inside an archive, so it stays readable in place (audio and video data). Recorded from layout version 5; 0 for older layouts, whose builds compressed every artifact. |
+| `store_uncompressed` | INTEGER | 1 for artifacts that are never compressed (audio and video data). Always 0 before layout version 5. |
 
 ### content_layout_artifact_references
 
@@ -155,14 +155,15 @@ Indexes are created after the tables are populated, so importing a very large la
 
 ## Layout version differences
 
-The [`analyze` command](command-analyze.md) accepts layout versions 2 (Unity 6.6), 3 (Unity 6.7), 4 and 5 (Unity 7000.0; see [Schema versioning](contentlayout.md#schema-versioning)).
+All layout versions produce the same tables; the json changes between versions are listed in [Schema versioning](contentlayout.md#schema-versioning). The version is stored in `content_layout.version`. What differs in the data:
 
-Versions 3 to 5 share one json structure. Two differences show in the data:
+| Layout version | In the database |
+|---|---|
+| 2 (Unity 6.6) | Upgraded on import, and two extra columns (below). |
+| 3 (Unity 6.7) | `stable_id` is the identity hash; the built-in entry's is `Library/unity default resources`. |
+| 4, 5 (Unity 7000.0) | `stable_id` is `cfid-<guid>-<lfid>-<sourceType>`, so the same file has a different `stable_id` than in a 6.7 build. `store_uncompressed` is recorded from version 5. |
 
-* `stable_id` holds the identity hash in version 3 and the `cfid-` source tuple from version 4. A query that matches stable ids works within one database, but the values of the same file differ between a 6.7 and a 7000.0 build.
-* `store_uncompressed` is only recorded from version 5.
-
-Version 2 differs more. A version 2 file is upgraded to the version 3 structure during import: the `.cfid` extension is stripped from the stable ids, and its hash-based references (`ObjectIdHash` strings in `LoadableDependencies` and `RootAssets`, `ContentHash` on the files) are resolved to the `loadable_index` / `artifact_index` values the tables store. The original file version stays queryable in `content_layout.version`.
+A version 2 file is upgraded to the version 3 structure during import: the `.cfid` extension is stripped from the stable ids, and its hash-based references (`ObjectIdHash` strings in `LoadableDependencies` and `RootAssets`, `ContentHash` on the files) are resolved to the `loadable_index` / `artifact_index` values the tables store.
 
 Version 2 layouts record two things about a loadable that newer versions no longer contain, and these become extra columns of `content_layout_loadable_objects` (and its view) that exist **only** in a database imported from a v2 file:
 

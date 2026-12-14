@@ -83,8 +83,9 @@ namespace UnityDataTools.Models
 
         /// <summary>True for synthetic entries representing built-in Unity resources that are not produced
         /// by the build (currently only "Library/unity default resources"); such entries resolve through
-        /// the PersistentManager at runtime and have no artifact. Not in the json since version 4, where
-        /// the source type identifies the entry.</summary>
+        /// the PersistentManager at runtime and have no artifact. Version 3 only: removed from the json in
+        /// version 4, where the source type (DefaultResources) identifies the entry and the parser sets
+        /// this field from it.</summary>
         public bool IsBuiltIn;
 
         /// <summary>The source assets included in this SerializedFile.</summary>
