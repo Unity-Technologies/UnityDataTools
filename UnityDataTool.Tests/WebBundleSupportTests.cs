@@ -6,7 +6,6 @@ using System.Linq;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using UnityDataTools.Archive;
-using UnityDataTools.FileSystem;
 
 namespace UnityDataTools.UnityDataTool.Tests;
 
@@ -61,21 +60,16 @@ public class WebBundleSupportTests
         )] string bundlePath)
     {
         var path = Path.Combine(m_TestDataFolder, "WebBundles", bundlePath);
-        using var sw = new StringWriter();
-        var currentOut = Console.Out;
-        try
-        {
-            Console.SetOut(sw);
+        var commandArgs = new string[] { "archive", "list", path };
+        var (exitCode, stdOut) = await ConsoleTestHelper.RunCapturingStdOut(commandArgs);
 
-            Assert.AreEqual(0, await Program.Main(new string[] { "archive", "list", path }));
+        Assert.AreEqual(0, exitCode);
 
-            var actualOutput = sw.ToString();
+        // the expectedOutput has "lf" line endings but running on Windows
+        // the console output will have "crlr"
+        var actualOutput = stdOut.Replace("\r\n", "\n");
 
-            // the expectedOutput has "lf" line endings but running on Windows
-            // the console output will have "crlr"
-            actualOutput = actualOutput.Replace("\r\n", "\n");
-
-            var expectedOutput = (
+        var expectedOutput = (
 @"data.unity3d
   Size: 253044
 
@@ -95,14 +89,9 @@ Resources/unity_default_resources
   Size: 607376
 
 "
-            );
+        );
 
-            Assert.AreEqual(expectedOutput, actualOutput);
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-        }
+        Assert.AreEqual(expectedOutput, actualOutput);
     }
 
     [Test]
@@ -114,32 +103,22 @@ Resources/unity_default_resources
         )] string bundlePath)
     {
         var path = Path.Combine(m_TestDataFolder, "WebBundles", bundlePath);
-        using var sw = new StringWriter();
-        var currentOut = Console.Out;
-        try
+        var commandArgs = new string[] { "archive", "list", path, "-f", "Json" };
+        var (exitCode, output) = await ConsoleTestHelper.RunCapturingStdOut(commandArgs);
+
+        Assert.AreEqual(0, exitCode);
+        var jsonArray = JsonDocument.Parse(output).RootElement;
+        Assert.AreEqual(JsonValueKind.Array, jsonArray.ValueKind);
+        Assert.AreEqual(6, jsonArray.GetArrayLength());
+
+        foreach (var element in jsonArray.EnumerateArray())
         {
-            Console.SetOut(sw);
-
-            Assert.AreEqual(0, await Program.Main(new string[] { "archive", "list", path, "-f", "Json" }));
-
-            var output = sw.ToString();
-            var jsonArray = JsonDocument.Parse(output).RootElement;
-            Assert.AreEqual(JsonValueKind.Array, jsonArray.ValueKind);
-            Assert.AreEqual(6, jsonArray.GetArrayLength());
-
-            foreach (var element in jsonArray.EnumerateArray())
-            {
-                Assert.IsTrue(element.TryGetProperty("path", out _));
-                Assert.IsTrue(element.TryGetProperty("size", out _));
-            }
-
-            Assert.AreEqual("data.unity3d", jsonArray[0].GetProperty("path").GetString());
-            Assert.AreEqual(253044u, jsonArray[0].GetProperty("size").GetUInt32());
+            Assert.IsTrue(element.TryGetProperty("path", out _));
+            Assert.IsTrue(element.TryGetProperty("size", out _));
         }
-        finally
-        {
-            Console.SetOut(currentOut);
-        }
+
+        Assert.AreEqual("data.unity3d", jsonArray[0].GetProperty("path").GetString());
+        Assert.AreEqual(253044u, jsonArray[0].GetProperty("size").GetUInt32());
     }
 
     [Test]

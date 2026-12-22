@@ -1,4 +1,3 @@
-using System;
 using System.IO;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -165,36 +164,23 @@ public class UnityDataToolPlayerDataTests : PlayerDataTestFixture
         // Files without TypeTrees are detected up front and reported in their own summary category
         // (rather than the generic failure count) so they can be told apart in a large run.
         var testDataFolder = Path.Combine(TestContext.CurrentContext.TestDirectory, "Data", "PlayerNoTypeTree");
+        var commandArgs = new string[] { "analyze", Path.Combine(testDataFolder, "level0") };
+        var (exitCode, stdOut, stdErr) = await ConsoleTestHelper.RunCapturingOutput(commandArgs);
 
-        using var swOut = new StringWriter();
-        using var swErr = new StringWriter();
-        var currentOut = Console.Out;
-        var currentErr = Console.Error;
-        try
-        {
-            Console.SetOut(swOut);
-            Console.SetError(swErr);
+        // Nothing could be analyzed, so the run fails (issue #115). A run with both successes
+        // and failures still returns 0.
+        Assert.AreEqual(1, exitCode);
 
-            // Nothing could be analyzed, so the run fails (issue #115). A run with both successes
-            // and failures still returns 0.
-            Assert.AreEqual(1, await Program.Main(new string[] { "analyze", Path.Combine(testDataFolder, "level0") }));
+        var output = stdOut + stdErr;
 
-            var output = swOut.ToString() + swErr.ToString();
+        // Check that the filename appears in the error output
+        Assert.That(output, Does.Contain("level0"), "Expected 'level0' to appear in error output");
 
-            // Check that the filename appears in the error output
-            Assert.That(output, Does.Contain("level0"), "Expected 'level0' to appear in error output");
-
-            // Check that the summary line categorizes the file as missing TypeTrees, not a success.
-            Assert.That(output, Does.Contain("Files without TypeTrees: 1"), "Expected 'Files without TypeTrees: 1' in summary");
-            Assert.That(output, Does.Contain("Successfully processed files: 0"), "Expected 'Successfully processed files: 0' in summary");
-            Assert.That(output, Does.Contain("no files were successfully analyzed"), "Expected an explicit error message");
-            Assert.That(File.Exists(Path.Combine(m_TestOutputFolder, "database.db")), Is.False, "Expected the empty database to be deleted");
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-            Console.SetError(currentErr);
-        }
+        // Check that the summary line categorizes the file as missing TypeTrees, not a success.
+        Assert.That(output, Does.Contain("Files without TypeTrees: 1"), "Expected 'Files without TypeTrees: 1' in summary");
+        Assert.That(output, Does.Contain("Successfully processed files: 0"), "Expected 'Successfully processed files: 0' in summary");
+        Assert.That(output, Does.Contain("no files were successfully analyzed"), "Expected an explicit error message");
+        Assert.That(File.Exists(Path.Combine(m_TestOutputFolder, "database.db")), Is.False, "Expected the empty database to be deleted");
     }
 
     [Test]
@@ -205,30 +191,17 @@ public class UnityDataToolPlayerDataTests : PlayerDataTestFixture
         // errors and can crash the process with an access violation.
         var bundlePath = Path.Combine(TestContext.CurrentContext.TestDirectory,
             "Data", "AssetBundleTypeTreeVariations", "AssetBundle-NoTypeTree", "small.bundle");
+        var commandArgs = new string[] { "analyze", bundlePath };
+        var (exitCode, stdOut, stdErr) = await ConsoleTestHelper.RunCapturingOutput(commandArgs);
 
-        using var swOut = new StringWriter();
-        using var swErr = new StringWriter();
-        var currentOut = Console.Out;
-        var currentErr = Console.Error;
-        try
-        {
-            Console.SetOut(swOut);
-            Console.SetError(swErr);
+        // The bundle is skipped cleanly, which leaves nothing analyzed: the run fails (issue #115).
+        Assert.AreEqual(1, exitCode);
 
-            // The bundle is skipped cleanly, which leaves nothing analyzed: the run fails (issue #115).
-            Assert.AreEqual(1, await Program.Main(new string[] { "analyze", bundlePath }));
+        var output = stdOut + stdErr;
 
-            var output = swOut.ToString() + swErr.ToString();
-
-            Assert.That(output, Does.Contain("Skipped (no TypeTrees)"), "Expected the file to be reported as skipped");
-            Assert.That(output, Does.Contain("Files without TypeTrees: 1"), "Expected 'Files without TypeTrees: 1' in summary");
-            Assert.That(output, Does.Contain("Successfully processed files: 0"), "Expected 'Successfully processed files: 0' in summary");
-            Assert.That(output, Does.Contain("no TypeTrees"), "Expected the summary error to name the missing TypeTrees");
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-            Console.SetError(currentErr);
-        }
+        Assert.That(output, Does.Contain("Skipped (no TypeTrees)"), "Expected the file to be reported as skipped");
+        Assert.That(output, Does.Contain("Files without TypeTrees: 1"), "Expected 'Files without TypeTrees: 1' in summary");
+        Assert.That(output, Does.Contain("Successfully processed files: 0"), "Expected 'Successfully processed files: 0' in summary");
+        Assert.That(output, Does.Contain("no TypeTrees"), "Expected the summary error to name the missing TypeTrees");
     }
 }

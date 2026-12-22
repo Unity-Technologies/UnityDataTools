@@ -176,21 +176,12 @@ public class UnityDataToolAssetBundleTests : AssetBundleTestFixture
         var path = Path.Combine(Context.UnityDataFolder, "assetbundle");
         var unwantedOutputFile = Path.Combine(m_TestOutputFolder, "CAB-5d40f7cad7c871cf2ad2af19ac542994.txt");
 
-        using var sw = new StringWriter();
-        var currentOut = Console.Out;
-        try
-        {
-            Console.SetOut(sw);
-            Assert.AreEqual(0, await Program.Main(new string[] { "dump", path, "--stdout" }));
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-        }
+        var commandArgs = new string[] { "dump", path, "--stdout" };
+        var (exitCode, content) = await ConsoleTestHelper.RunCapturingStdOut(commandArgs);
+        Assert.AreEqual(0, exitCode);
 
         Assert.IsFalse(File.Exists(unwantedOutputFile), "--stdout should not also write a .txt file");
 
-        var content = sw.ToString();
         var expected = File.ReadAllText(Path.Combine(Context.ExpectedDataFolder, "dump", "CAB-5d40f7cad7c871cf2ad2af19ac542994.txt"));
 
         // Normalize line endings.
