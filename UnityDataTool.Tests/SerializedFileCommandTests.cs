@@ -54,30 +54,19 @@ public class SerializedFileCommandTests
     public async Task ExternalRefs_TextFormat_OutputsCorrectly()
     {
         var path = Path.Combine(m_TestDataFolder, "sharedassets0.assets");
-        using var sw = new StringWriter();
-        var currentOut = Console.Out;
-        try
+        var commandArgs = new string[] { "serialized-file", "externalrefs", path };
+        var (exitCode, output) = await ConsoleTestHelper.RunCapturingStdOut(commandArgs);
+        Assert.AreEqual(0, exitCode);
+        var lines = output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+
+        // sharedassets0.assets should have external references
+        Assert.Greater(lines.Length, 0, "Expected at least one external reference");
+
+        // Check format: "Index: N, Path: <path>"
+        foreach (var line in lines)
         {
-            Console.SetOut(sw);
-
-            Assert.AreEqual(0, await Program.Main(new string[] { "serialized-file", "externalrefs", path }));
-
-            var output = sw.ToString();
-            var lines = output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-
-            // sharedassets0.assets should have external references
-            Assert.Greater(lines.Length, 0, "Expected at least one external reference");
-
-            // Check format: "Index: N, Path: <path>"
-            foreach (var line in lines)
-            {
-                StringAssert.Contains("Index:", line);
-                StringAssert.Contains("Path:", line);
-            }
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
+            StringAssert.Contains("Index:", line);
+            StringAssert.Contains("Path:", line);
         }
     }
 
@@ -85,32 +74,21 @@ public class SerializedFileCommandTests
     public async Task ExternalRefs_JsonFormat_OutputsValidJson()
     {
         var path = Path.Combine(m_TestDataFolder, "sharedassets0.assets");
-        using var sw = new StringWriter();
-        var currentOut = Console.Out;
-        try
+        var commandArgs = new string[] { "serialized-file", "externalrefs", path, "-f", "json" };
+        var (exitCode, output) = await ConsoleTestHelper.RunCapturingStdOut(commandArgs);
+        Assert.AreEqual(0, exitCode);
+
+        // Parse JSON to verify it's valid
+        var jsonArray = JsonDocument.Parse(output).RootElement;
+        Assert.IsTrue(jsonArray.ValueKind == JsonValueKind.Array);
+
+        // Verify structure of each element
+        foreach (var element in jsonArray.EnumerateArray())
         {
-            Console.SetOut(sw);
-
-            Assert.AreEqual(0, await Program.Main(new string[] { "serialized-file", "externalrefs", path, "-f", "json" }));
-
-            var output = sw.ToString();
-
-            // Parse JSON to verify it's valid
-            var jsonArray = JsonDocument.Parse(output).RootElement;
-            Assert.IsTrue(jsonArray.ValueKind == JsonValueKind.Array);
-
-            // Verify structure of each element
-            foreach (var element in jsonArray.EnumerateArray())
-            {
-                Assert.IsTrue(element.TryGetProperty("index", out _));
-                Assert.IsTrue(element.TryGetProperty("path", out _));
-                Assert.IsTrue(element.TryGetProperty("guid", out _));
-                Assert.IsTrue(element.TryGetProperty("type", out _));
-            }
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
+            Assert.IsTrue(element.TryGetProperty("index", out _));
+            Assert.IsTrue(element.TryGetProperty("path", out _));
+            Assert.IsTrue(element.TryGetProperty("guid", out _));
+            Assert.IsTrue(element.TryGetProperty("type", out _));
         }
     }
 
@@ -118,35 +96,25 @@ public class SerializedFileCommandTests
     public async Task ExternalRefs_Level0_HasExpectedReferences()
     {
         var path = Path.Combine(m_TestDataFolder, "level0");
-        using var sw = new StringWriter();
-        var currentOut = Console.Out;
-        try
+        var commandArgs = new string[] { "serialized-file", "externalrefs", path, "-f", "json" };
+        var (exitCode, output) = await ConsoleTestHelper.RunCapturingStdOut(commandArgs);
+
+        Assert.AreEqual(0, exitCode);
+        var jsonArray = JsonDocument.Parse(output).RootElement;
+
+        // level0 should reference sharedassets0.assets
+        bool foundSharedAssets = false;
+        foreach (var element in jsonArray.EnumerateArray())
         {
-            Console.SetOut(sw);
-
-            Assert.AreEqual(0, await Program.Main(new string[] { "serialized-file", "externalrefs", path, "-f", "json" }));
-
-            var output = sw.ToString();
-            var jsonArray = JsonDocument.Parse(output).RootElement;
-
-            // level0 should reference sharedassets0.assets
-            bool foundSharedAssets = false;
-            foreach (var element in jsonArray.EnumerateArray())
+            var pathValue = element.GetProperty("path").GetString();
+            if (pathValue != null && pathValue.Contains("sharedassets0"))
             {
-                var pathValue = element.GetProperty("path").GetString();
-                if (pathValue != null && pathValue.Contains("sharedassets0"))
-                {
-                    foundSharedAssets = true;
-                    break;
-                }
+                foundSharedAssets = true;
+                break;
             }
+        }
 
-            Assert.IsTrue(foundSharedAssets, "Expected level0 to reference sharedassets0.assets");
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-        }
+        Assert.IsTrue(foundSharedAssets, "Expected level0 to reference sharedassets0.assets");
     }
 
     #endregion
@@ -157,68 +125,46 @@ public class SerializedFileCommandTests
     public async Task ObjectList_TextFormat_OutputsTable()
     {
         var path = Path.Combine(m_TestDataFolder, "level0");
-        using var sw = new StringWriter();
-        var currentOut = Console.Out;
-        try
-        {
-            Console.SetOut(sw);
+        var commandArgs = new string[] { "serialized-file", "objectlist", path };
+        var (exitCode, output) = await ConsoleTestHelper.RunCapturingStdOut(commandArgs);
+        Assert.AreEqual(0, exitCode);
+        var lines = output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
 
-            Assert.AreEqual(0, await Program.Main(new string[] { "serialized-file", "objectlist", path }));
+        // Should have header line
+        Assert.Greater(lines.Length, 2, "Expected header and at least one data row");
+        StringAssert.Contains("Id", lines[0]);
+        StringAssert.Contains("Type", lines[0]);
+        StringAssert.Contains("Offset", lines[0]);
+        StringAssert.Contains("Size", lines[0]);
 
-            var output = sw.ToString();
-            var lines = output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+        // Second line should be separator
+        StringAssert.Contains("---", lines[1]);
 
-            // Should have header line
-            Assert.Greater(lines.Length, 2, "Expected header and at least one data row");
-            StringAssert.Contains("Id", lines[0]);
-            StringAssert.Contains("Type", lines[0]);
-            StringAssert.Contains("Offset", lines[0]);
-            StringAssert.Contains("Size", lines[0]);
-
-            // Second line should be separator
-            StringAssert.Contains("---", lines[1]);
-
-            // Should have data rows with numeric values
-            Assert.Greater(lines.Length, 2);
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-        }
+        // Should have data rows with numeric values
+        Assert.Greater(lines.Length, 2);
     }
 
     [Test]
     public async Task ObjectList_JsonFormat_OutputsValidJson()
     {
         var path = Path.Combine(m_TestDataFolder, "level0");
-        using var sw = new StringWriter();
-        var currentOut = Console.Out;
-        try
+        var commandArgs = new string[] { "serialized-file", "objectlist", path, "--format", "json" };
+        var (exitCode, output) = await ConsoleTestHelper.RunCapturingStdOut(commandArgs);
+        Assert.AreEqual(0, exitCode);
+
+        // Parse JSON to verify it's valid
+        var jsonArray = JsonDocument.Parse(output).RootElement;
+        Assert.IsTrue(jsonArray.ValueKind == JsonValueKind.Array);
+        Assert.Greater(jsonArray.GetArrayLength(), 0);
+
+        // Verify structure of each element
+        foreach (var element in jsonArray.EnumerateArray())
         {
-            Console.SetOut(sw);
-
-            Assert.AreEqual(0, await Program.Main(new string[] { "serialized-file", "objectlist", path, "--format", "json" }));
-
-            var output = sw.ToString();
-
-            // Parse JSON to verify it's valid
-            var jsonArray = JsonDocument.Parse(output).RootElement;
-            Assert.IsTrue(jsonArray.ValueKind == JsonValueKind.Array);
-            Assert.Greater(jsonArray.GetArrayLength(), 0);
-
-            // Verify structure of each element
-            foreach (var element in jsonArray.EnumerateArray())
-            {
-                Assert.IsTrue(element.TryGetProperty("id", out _));
-                Assert.IsTrue(element.TryGetProperty("typeId", out _));
-                Assert.IsTrue(element.TryGetProperty("typeName", out _));
-                Assert.IsTrue(element.TryGetProperty("offset", out _));
-                Assert.IsTrue(element.TryGetProperty("size", out _));
-            }
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
+            Assert.IsTrue(element.TryGetProperty("id", out _));
+            Assert.IsTrue(element.TryGetProperty("typeId", out _));
+            Assert.IsTrue(element.TryGetProperty("typeName", out _));
+            Assert.IsTrue(element.TryGetProperty("offset", out _));
+            Assert.IsTrue(element.TryGetProperty("size", out _));
         }
     }
 
@@ -226,114 +172,82 @@ public class SerializedFileCommandTests
     public async Task ObjectList_ShowsTypeNames_NotJustNumbers()
     {
         var path = Path.Combine(m_TestDataFolder, "level0");
-        using var sw = new StringWriter();
-        var currentOut = Console.Out;
-        try
+        var commandArgs = new string[] { "sf", "objectlist", path, "-f", "json" };
+        var (exitCode, output) = await ConsoleTestHelper.RunCapturingStdOut(commandArgs);
+        Assert.AreEqual(0, exitCode);
+        var jsonArray = JsonDocument.Parse(output).RootElement;
+
+        // Look for common Unity types by name (not just numeric TypeIds)
+        bool foundGameObject = false;
+        bool foundTransform = false;
+
+        foreach (var element in jsonArray.EnumerateArray())
         {
-            Console.SetOut(sw);
-
-            Assert.AreEqual(0, await Program.Main(new string[] { "sf", "objectlist", path, "-f", "json" }));
-
-            var output = sw.ToString();
-            var jsonArray = JsonDocument.Parse(output).RootElement;
-
-            // Look for common Unity types by name (not just numeric TypeIds)
-            bool foundGameObject = false;
-            bool foundTransform = false;
-
-            foreach (var element in jsonArray.EnumerateArray())
-            {
-                var typeName = element.GetProperty("typeName").GetString();
-                if (typeName == "GameObject") foundGameObject = true;
-                if (typeName == "Transform") foundTransform = true;
-            }
-
-            Assert.IsTrue(foundGameObject, "Expected to find GameObject type");
-            Assert.IsTrue(foundTransform, "Expected to find Transform type");
+            var typeName = element.GetProperty("typeName").GetString();
+            if (typeName == "GameObject") foundGameObject = true;
+            if (typeName == "Transform") foundTransform = true;
         }
-        finally
-        {
-            Console.SetOut(currentOut);
-        }
+
+        Assert.IsTrue(foundGameObject, "Expected to find GameObject type");
+        Assert.IsTrue(foundTransform, "Expected to find Transform type");
     }
 
     [Test]
     public async Task ObjectList_SharedAssets_ContainsExpectedTypes()
     {
         var path = Path.Combine(m_TestDataFolder, "sharedassets0.assets");
-        using var sw = new StringWriter();
-        var currentOut = Console.Out;
-        try
+        var commandArgs = new string[] { "serialized-file", "objectlist", path, "-f", "json" };
+        var (exitCode, output) = await ConsoleTestHelper.RunCapturingStdOut(commandArgs);
+        Assert.AreEqual(0, exitCode);
+        var jsonArray = JsonDocument.Parse(output).RootElement;
+
+        // SharedAssets should contain MonoBehaviour (114) or MonoScript (115)
+        bool foundScriptType = false;
+
+        foreach (var element in jsonArray.EnumerateArray())
         {
-            Console.SetOut(sw);
-
-            Assert.AreEqual(0, await Program.Main(new string[] { "serialized-file", "objectlist", path, "-f", "json" }));
-
-            var output = sw.ToString();
-            var jsonArray = JsonDocument.Parse(output).RootElement;
-
-            // SharedAssets should contain MonoBehaviour (114) or MonoScript (115)
-            bool foundScriptType = false;
-
-            foreach (var element in jsonArray.EnumerateArray())
+            var typeName = element.GetProperty("typeName").GetString();
+            if (typeName == "MonoBehaviour" || typeName == "MonoScript")
             {
-                var typeName = element.GetProperty("typeName").GetString();
-                if (typeName == "MonoBehaviour" || typeName == "MonoScript")
-                {
-                    foundScriptType = true;
-                    break;
-                }
+                foundScriptType = true;
+                break;
             }
+        }
 
-            Assert.IsTrue(foundScriptType, "Expected to find MonoBehaviour or MonoScript in sharedassets");
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-        }
+        Assert.IsTrue(foundScriptType, "Expected to find MonoBehaviour or MonoScript in sharedassets");
     }
 
     [Test]
     public async Task ObjectList_NoTypeTree_JsonFormat_OutputsExpectedValues()
     {
         var path = Path.Combine(TestContext.CurrentContext.TestDirectory, "Data", "PlayerNoTypeTree", "level0");
-        using var sw = new StringWriter();
-        var currentOut = Console.Out;
-        try
-        {
-            Console.SetOut(sw);
+        var commandArgs = new string[] { "sf", "objectlist", path, "-f", "json" };
+        var (exitCode, output) = await ConsoleTestHelper.RunCapturingStdOut(commandArgs);
+        Assert.AreEqual(0, exitCode);
 
-            Assert.AreEqual(0, await Program.Main(new string[] { "sf", "objectlist", path, "-f", "json" }));
+        var jsonArray = JsonDocument.Parse(output).RootElement;
+        Assert.AreEqual(7, jsonArray.GetArrayLength());
 
-            var output = sw.ToString();
-            var jsonArray = JsonDocument.Parse(output).RootElement;
-            Assert.AreEqual(7, jsonArray.GetArrayLength());
+        // Spot-check a few entries by index
+        var first = jsonArray[0];
+        Assert.AreEqual(1, first.GetProperty("id").GetInt64());
+        Assert.AreEqual(1, first.GetProperty("typeId").GetInt32());
+        Assert.AreEqual("GameObject", first.GetProperty("typeName").GetString());
+        Assert.AreEqual(576, first.GetProperty("offset").GetInt64());
+        Assert.AreEqual(63, first.GetProperty("size").GetInt64());
 
-            // Spot-check a few entries by index
-            var first = jsonArray[0];
-            Assert.AreEqual(1, first.GetProperty("id").GetInt64());
-            Assert.AreEqual(1, first.GetProperty("typeId").GetInt32());
-            Assert.AreEqual("GameObject", first.GetProperty("typeName").GetString());
-            Assert.AreEqual(576, first.GetProperty("offset").GetInt64());
-            Assert.AreEqual(63, first.GetProperty("size").GetInt64());
+        var third = jsonArray[2];
+        Assert.AreEqual(3, third.GetProperty("id").GetInt64());
+        Assert.AreEqual(104, third.GetProperty("typeId").GetInt32());
+        Assert.AreEqual("RenderSettings", third.GetProperty("typeName").GetString());
+        Assert.AreEqual(720, third.GetProperty("offset").GetInt64());
 
-            var third = jsonArray[2];
-            Assert.AreEqual(3, third.GetProperty("id").GetInt64());
-            Assert.AreEqual(104, third.GetProperty("typeId").GetInt32());
-            Assert.AreEqual("RenderSettings", third.GetProperty("typeName").GetString());
-            Assert.AreEqual(720, third.GetProperty("offset").GetInt64());
-
-            var last = jsonArray[6];
-            Assert.AreEqual(7, last.GetProperty("id").GetInt64());
-            Assert.AreEqual(114, last.GetProperty("typeId").GetInt32());
-            Assert.AreEqual("MonoBehaviour", last.GetProperty("typeName").GetString());
-            Assert.AreEqual(1200, last.GetProperty("offset").GetInt64());
-            Assert.AreEqual(44, last.GetProperty("size").GetInt64());
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-        }
+        var last = jsonArray[6];
+        Assert.AreEqual(7, last.GetProperty("id").GetInt64());
+        Assert.AreEqual(114, last.GetProperty("typeId").GetInt32());
+        Assert.AreEqual("MonoBehaviour", last.GetProperty("typeName").GetString());
+        Assert.AreEqual(1200, last.GetProperty("offset").GetInt64());
+        Assert.AreEqual(44, last.GetProperty("size").GetInt64());
     }
 
     #endregion
@@ -344,73 +258,52 @@ public class SerializedFileCommandTests
     public async Task Header_TextFormat_OutputsCorrectly()
     {
         var path = Path.Combine(TestContext.CurrentContext.TestDirectory, "Data", "PlayerNoTypeTree", "sharedassets0.assets");
-        using var sw = new StringWriter();
-        var currentOut = Console.Out;
-        try
-        {
-            Console.SetOut(sw);
+        var commandArgs = new string[] { "serialized-file", "header", path };
+        var (exitCode, output) = await ConsoleTestHelper.RunCapturingStdOut(commandArgs);
+        Assert.AreEqual(0, exitCode);
 
-            Assert.AreEqual(0, await Program.Main(new string[] { "serialized-file", "header", path }));
+        var lines = output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
 
-            var output = sw.ToString();
-            var lines = output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+        // Should have header information lines
+        Assert.Greater(lines.Length, 0, "Expected header information");
 
-            // Should have header information lines
-            Assert.Greater(lines.Length, 0, "Expected header information");
-
-            // Check for expected fields
-            StringAssert.Contains("Version", output);
-            StringAssert.Contains("Format", output);
-            StringAssert.Contains("File Size", output);
-            StringAssert.Contains("Metadata Size", output);
-            StringAssert.Contains("Data Offset", output);
-            StringAssert.Contains("Endianness", output);
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-        }
+        // Check for expected fields
+        StringAssert.Contains("Version", output);
+        StringAssert.Contains("Format", output);
+        StringAssert.Contains("File Size", output);
+        StringAssert.Contains("Metadata Size", output);
+        StringAssert.Contains("Data Offset", output);
+        StringAssert.Contains("Endianness", output);
     }
 
     [Test]
     public async Task Header_JsonFormat_OutputsValidJson()
     {
         var path = Path.Combine(TestContext.CurrentContext.TestDirectory, "Data", "BuildReports", "Player.buildreport");
-        using var sw = new StringWriter();
-        var currentOut = Console.Out;
-        try
-        {
-            Console.SetOut(sw);
+        var commandArgs = new string[] { "serialized-file", "header", path, "-f", "json" };
+        var (exitCode, output) = await ConsoleTestHelper.RunCapturingStdOut(commandArgs);
+        Assert.AreEqual(0, exitCode);
 
-            Assert.AreEqual(0, await Program.Main(new string[] { "serialized-file", "header", path, "-f", "json" }));
+        // Parse JSON to verify it's valid
+        var jsonDoc = JsonDocument.Parse(output);
+        var root = jsonDoc.RootElement;
 
-            var output = sw.ToString();
+        // Verify all expected properties are present
+        Assert.IsTrue(root.TryGetProperty("version", out _));
+        Assert.IsTrue(root.TryGetProperty("format", out _));
+        Assert.IsTrue(root.TryGetProperty("fileSize", out _));
+        Assert.IsTrue(root.TryGetProperty("metadataSize", out _));
+        Assert.IsTrue(root.TryGetProperty("dataOffset", out _));
+        Assert.IsTrue(root.TryGetProperty("endianness", out _));
 
-            // Parse JSON to verify it's valid
-            var jsonDoc = JsonDocument.Parse(output);
-            var root = jsonDoc.RootElement;
+        // Verify version is a number
+        var version = root.GetProperty("version").GetUInt32();
+        Assert.Greater(version, 0u, "Version should be greater than 0");
 
-            // Verify all expected properties are present
-            Assert.IsTrue(root.TryGetProperty("version", out _));
-            Assert.IsTrue(root.TryGetProperty("format", out _));
-            Assert.IsTrue(root.TryGetProperty("fileSize", out _));
-            Assert.IsTrue(root.TryGetProperty("metadataSize", out _));
-            Assert.IsTrue(root.TryGetProperty("dataOffset", out _));
-            Assert.IsTrue(root.TryGetProperty("endianness", out _));
-
-            // Verify version is a number
-            var version = root.GetProperty("version").GetUInt32();
-            Assert.Greater(version, 0u, "Version should be greater than 0");
-
-            // Verify format is a valid string
-            var format = root.GetProperty("format").GetString();
-            Assert.IsTrue(format == "Legacy (32-bit)" || format == "Modern (64-bit)",
-                $"Format should be either Legacy or Modern, got: {format}");
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-        }
+        // Verify format is a valid string
+        var format = root.GetProperty("format").GetString();
+        Assert.IsTrue(format == "Legacy (32-bit)" || format == "Modern (64-bit)",
+            $"Format should be either Legacy or Modern, got: {format}");
     }
 
     [Test]
@@ -441,24 +334,13 @@ public class SerializedFileCommandTests
             return;
         }
 
-        using var sw = new StringWriter();
-        var currentErr = Console.Error;
-        try
-        {
-            Console.SetError(sw);
+        var commandArgs = new string[] { "serialized-file", "metadata", cabPath, "-f", "json" };
+        var (exitCode, errorOutput) = await ConsoleTestHelper.RunCapturingStdErr(commandArgs);
 
-            var result = await Program.Main(new string[] { "serialized-file", "metadata", cabPath, "-f", "json" });
+        Assert.AreNotEqual(0, exitCode, "Should return error code for version 17 file (too old for metadata parsing)");
 
-            Assert.AreNotEqual(0, result, "Should return error code for version 17 file (too old for metadata parsing)");
-
-            var errorOutput = sw.ToString();
-            StringAssert.Contains("not supported", errorOutput, "Error should mention that the version is not supported");
-            StringAssert.Contains("17", errorOutput, "Error should mention the file's version number");
-        }
-        finally
-        {
-            Console.SetError(currentErr);
-        }
+        StringAssert.Contains("not supported", errorOutput, "Error should mention that the version is not supported");
+        StringAssert.Contains("17", errorOutput, "Error should mention the file's version number");
     }
 
     [Test]
@@ -475,33 +357,15 @@ public class SerializedFileCommandTests
             return;
         }
 
-        using var sw = new StringWriter();
-        var currentOut = Console.Out;
-        try
-        {
-            Console.SetOut(sw);
+        var commandArgs = new string[] { "serialized-file", "metadata", serializedFilePath };
+        var (exitCode, output) = await ConsoleTestHelper.RunCapturingStdOut(commandArgs);
+        Assert.AreEqual(0, exitCode, "Metadata command should succeed for supported file");
 
-            var result = await Program.Main(new string[]
-            {
-                "serialized-file",
-                "metadata",
-                serializedFilePath
-            });
-
-            Assert.AreEqual(0, result, "Metadata command should succeed for supported file");
-
-            var output = sw.ToString();
-
-            // Basic sanity checks on text output; exact formatting is left flexible,
-            // but the output should mention certain info.
-            StringAssert.Contains("Unity Version", output, "Text output should mention Unity Version");
-            StringAssert.Contains("TypeTree", output, "Text output should mention TypeTree information");
-            StringAssert.Contains("Target Platform", output, "Text output should mention Target Platform information");
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-        }
+        // Basic sanity checks on text output; exact formatting is left flexible,
+        // but the output should mention certain info.
+        StringAssert.Contains("Unity Version", output, "Text output should mention Unity Version");
+        StringAssert.Contains("TypeTree", output, "Text output should mention TypeTree information");
+        StringAssert.Contains("Target Platform", output, "Text output should mention Target Platform information");
     }
 
     [Test]
@@ -518,52 +382,32 @@ public class SerializedFileCommandTests
             return;
         }
 
-        using var sw = new StringWriter();
-        var currentOut = Console.Out;
-        try
-        {
-            Console.SetOut(sw);
+        var commandArgs = new string[] { "serialized-file", "metadata", serializedFilePath, "-f", "json" };
+        var (exitCode, output) = await ConsoleTestHelper.RunCapturingStdOut(commandArgs);
+        Assert.AreEqual(0, exitCode, "Metadata command should succeed for supported file in JSON mode");
+        Assert.IsNotEmpty(output, "JSON output should not be empty");
 
-            var result = await Program.Main(new string[]
-            {
-                "serialized-file",
-                "metadata",
-                serializedFilePath,
-                "-f",
-                "json"
-            });
+        using var doc = JsonDocument.Parse(output);
+        var root = doc.RootElement;
 
-            Assert.AreEqual(0, result, "Metadata command should succeed for supported file in JSON mode");
+        Assert.AreEqual(JsonValueKind.Object, root.ValueKind, "Root JSON element should be an object");
 
-            var output = sw.ToString();
-            Assert.IsNotEmpty(output, "JSON output should not be empty");
+        // Validate the presence of some core metadata properties.
+        Assert.IsTrue(root.TryGetProperty("targetPlatform", out _),
+            "JSON metadata should contain a targetPlatform property");
 
-            using var doc = JsonDocument.Parse(output);
-            var root = doc.RootElement;
+        Assert.IsTrue(root.TryGetProperty("unityVersion", out _),
+            "JSON metadata should contain a Unity version property");
 
-            Assert.AreEqual(JsonValueKind.Object, root.ValueKind, "Root JSON element should be an object");
+        Assert.IsTrue(root.TryGetProperty("typeTreeCount", out _),
+            "JSON metadata should contain a typeTreeCount property");
 
-            // Validate the presence of some core metadata properties.
-            Assert.IsTrue(root.TryGetProperty("targetPlatform", out _),
-                "JSON metadata should contain a targetPlatform property");
+        // Validate TypeTree-related information: either a count or an array of TypeTrees.
+        JsonElement typeTreesElement;
+        bool hasTypeTrees = root.TryGetProperty("typeTrees", out typeTreesElement);
 
-            Assert.IsTrue(root.TryGetProperty("unityVersion", out _),
-                "JSON metadata should contain a Unity version property");
-
-            Assert.IsTrue(root.TryGetProperty("typeTreeCount", out _),
-                "JSON metadata should contain a typeTreeCount property");
-
-            // Validate TypeTree-related information: either a count or an array of TypeTrees.
-            JsonElement typeTreesElement;
-            bool hasTypeTrees = root.TryGetProperty("typeTrees", out typeTreesElement);
-
-            Assert.IsTrue(hasTypeTrees, "JSON metadata should contain TypeTree information");
-            Assert.That(typeTreesElement.ValueKind, Is.EqualTo(JsonValueKind.Array), "TypeTree information should be an array");
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-        }
+        Assert.IsTrue(hasTypeTrees, "JSON metadata should contain TypeTree information");
+        Assert.That(typeTreesElement.ValueKind, Is.EqualTo(JsonValueKind.Array), "TypeTree information should be an array");
     }
     #endregion
 
@@ -656,30 +500,19 @@ public class SerializedFileCommandTests
     public async Task FormatOption_DefaultIsText()
     {
         var path = Path.Combine(m_TestDataFolder, "level0");
-        using var sw = new StringWriter();
-        var currentOut = Console.Out;
-        try
-        {
-            Console.SetOut(sw);
+        var commandArgs = new string[] { "serialized-file", "objectlist", path };
+        var (exitCode, output) = await ConsoleTestHelper.RunCapturingStdOut(commandArgs);
+        Assert.AreEqual(0, exitCode);
 
-            Assert.AreEqual(0, await Program.Main(new string[] { "serialized-file", "objectlist", path }));
+        // Text format should have header line with "Id", "Type", etc.
+        StringAssert.Contains("Id", output);
+        StringAssert.Contains("Type", output);
+        StringAssert.Contains("Offset", output);
+        StringAssert.Contains("Size", output);
 
-            var output = sw.ToString();
-
-            // Text format should have header line with "Id", "Type", etc.
-            StringAssert.Contains("Id", output);
-            StringAssert.Contains("Type", output);
-            StringAssert.Contains("Offset", output);
-            StringAssert.Contains("Size", output);
-
-            // Should not start with '[' or '{' (not JSON)
-            Assert.IsFalse(output.TrimStart().StartsWith("["));
-            Assert.IsFalse(output.TrimStart().StartsWith("{"));
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-        }
+        // Should not start with '[' or '{' (not JSON)
+        Assert.IsFalse(output.TrimStart().StartsWith("["));
+        Assert.IsFalse(output.TrimStart().StartsWith("{"));
     }
 
     [Test]
@@ -688,60 +521,27 @@ public class SerializedFileCommandTests
         var path = Path.Combine(m_TestDataFolder, "level0");
 
         // Test short form -f
-        using (var sw = new StringWriter())
-        {
-            var currentOut = Console.Out;
-            try
-            {
-                Console.SetOut(sw);
-                Assert.AreEqual(0, await Program.Main(new string[] { "serialized-file", "objectlist", path, "-f", "json" }));
-                var output = sw.ToString();
-                Assert.DoesNotThrow(() => JsonDocument.Parse(output));
-            }
-            finally
-            {
-                Console.SetOut(currentOut);
-            }
-        }
+        var (shortExitCode, shortOutput) = await ConsoleTestHelper.RunCapturingStdOut(new string[] { "serialized-file", "objectlist", path, "-f", "json" });
+        Assert.AreEqual(0, shortExitCode);
+        Assert.DoesNotThrow(() => JsonDocument.Parse(shortOutput));
 
         // Test long form --format
-        using (var sw = new StringWriter())
-        {
-            var currentOut = Console.Out;
-            try
-            {
-                Console.SetOut(sw);
-                Assert.AreEqual(0, await Program.Main(new string[] { "serialized-file", "objectlist", path, "--format", "json" }));
-                var output = sw.ToString();
-                Assert.DoesNotThrow(() => JsonDocument.Parse(output));
-            }
-            finally
-            {
-                Console.SetOut(currentOut);
-            }
-        }
+        var (longExitCode, longOutput) = await ConsoleTestHelper.RunCapturingStdOut(new string[] { "serialized-file", "objectlist", path, "--format", "json" });
+        Assert.AreEqual(0, longExitCode);
+        Assert.DoesNotThrow(() => JsonDocument.Parse(longOutput));
     }
 
     [Test]
     public async Task Alias_SF_Works()
     {
         var path = Path.Combine(m_TestDataFolder, "level0");
-        using var sw = new StringWriter();
-        var currentOut = Console.Out;
-        try
-        {
-            Console.SetOut(sw);
 
-            // Use 'sf' alias instead of 'serialized-file'
-            Assert.AreEqual(0, await Program.Main(new string[] { "sf", "objectlist", path }));
+        // Use 'sf' alias instead of 'serialized-file'
+        var commandArgs = new string[] { "sf", "objectlist", path };
+        var (exitCode, output) = await ConsoleTestHelper.RunCapturingStdOut(commandArgs);
 
-            var output = sw.ToString();
-            Assert.IsNotEmpty(output);
-        }
-        finally
-        {
-            Console.SetOut(currentOut);
-        }
+        Assert.AreEqual(0, exitCode);
+        Assert.IsNotEmpty(output);
     }
 
     #endregion
@@ -771,25 +571,13 @@ public class SerializedFileCommandTests
     public async Task ErrorHandling_InvalidFile_ShowsHelpfulMessage()
     {
         var path = Path.Combine(m_TestDataFolder, "README.md");
+        var commandArgs = new string[] { "serialized-file", "objectlist", path };
+        var (exitCode, errorOutput) = await ConsoleTestHelper.RunCapturingStdErr(commandArgs);
 
-        using var sw = new StringWriter();
-        var currentErr = Console.Error;
-        try
-        {
-            Console.SetError(sw);
+        Assert.AreNotEqual(0, exitCode, "Should return error code for invalid file");
 
-            var result = await Program.Main(new string[] { "serialized-file", "objectlist", path });
-
-            Assert.AreNotEqual(0, result, "Should return error code for invalid file");
-
-            var errorOutput = sw.ToString();
-            StringAssert.Contains("not appear to be a valid Unity SerializedFile", errorOutput,
-                "Error message should explain that the file is not a valid SerializedFile");
-        }
-        finally
-        {
-            Console.SetError(currentErr);
-        }
+        StringAssert.Contains("not appear to be a valid Unity SerializedFile", errorOutput,
+            "Error message should explain that the file is not a valid SerializedFile");
     }
 
     [Test]
@@ -797,73 +585,38 @@ public class SerializedFileCommandTests
     {
         var path = Path.Combine(TestContext.CurrentContext.TestDirectory, "Data", "YamlFormat.asset");
 
-        using var sw = new StringWriter();
-        var currentErr = Console.Error;
-        try
-        {
-            Console.SetError(sw);
+        var commandArgs = new string[] { "serialized-file", "header", path };
+        var (exitCode, errorOutput) = await ConsoleTestHelper.RunCapturingStdErr(commandArgs);
 
-            var result = await Program.Main(new string[] { "serialized-file", "header", path });
+        Assert.AreNotEqual(0, exitCode, "Should return error code for YAML file");
 
-            Assert.AreNotEqual(0, result, "Should return error code for YAML file");
-
-            var errorOutput = sw.ToString();
-            StringAssert.Contains("YAML-format SerializedFile", errorOutput, "Error message should mention YAML format");
-            StringAssert.Contains("not supported", errorOutput, "Error message should explain YAML is not supported");
-            StringAssert.Contains("binary-format", errorOutput, "Error message should mention binary format is supported");
-        }
-        finally
-        {
-            Console.SetError(currentErr);
-        }
+        StringAssert.Contains("YAML-format SerializedFile", errorOutput, "Error message should mention YAML format");
+        StringAssert.Contains("not supported", errorOutput, "Error message should explain YAML is not supported");
+        StringAssert.Contains("binary-format", errorOutput, "Error message should mention binary format is supported");
     }
 
     [Test]
     public async Task ErrorHandling_YamlFile_ExternalRefs_ReturnsHelpfulError()
     {
         var path = Path.Combine(TestContext.CurrentContext.TestDirectory, "Data", "YamlFormat.asset");
+        var commandArgs = new string[] { "serialized-file", "externalrefs", path };
+        var (exitCode, errorOutput) = await ConsoleTestHelper.RunCapturingStdErr(commandArgs);
 
-        using var sw = new StringWriter();
-        var currentErr = Console.Error;
-        try
-        {
-            Console.SetError(sw);
+        Assert.AreNotEqual(0, exitCode, "Should return error code for YAML file");
 
-            var result = await Program.Main(new string[] { "serialized-file", "externalrefs", path });
-
-            Assert.AreNotEqual(0, result, "Should return error code for YAML file");
-
-            var errorOutput = sw.ToString();
-            StringAssert.Contains("YAML-format SerializedFile", errorOutput, "Error message should mention YAML format");
-        }
-        finally
-        {
-            Console.SetError(currentErr);
-        }
+        StringAssert.Contains("YAML-format SerializedFile", errorOutput, "Error message should mention YAML format");
     }
 
     [Test]
     public async Task ErrorHandling_YamlFile_ObjectList_ReturnsHelpfulError()
     {
         var path = Path.Combine(TestContext.CurrentContext.TestDirectory, "Data", "YamlFormat.asset");
+        var commandArgs = new string[] { "sf", "objectlist", path };
+        var (exitCode, errorOutput) = await ConsoleTestHelper.RunCapturingStdErr(commandArgs);
 
-        using var sw = new StringWriter();
-        var currentErr = Console.Error;
-        try
-        {
-            Console.SetError(sw);
+        Assert.AreNotEqual(0, exitCode, "Should return error code for YAML file");
 
-            var result = await Program.Main(new string[] { "sf", "objectlist", path });
-
-            Assert.AreNotEqual(0, result, "Should return error code for YAML file");
-
-            var errorOutput = sw.ToString();
-            StringAssert.Contains("YAML-format SerializedFile", errorOutput, "Error message should mention YAML format");
-        }
-        finally
-        {
-            Console.SetError(currentErr);
-        }
+        StringAssert.Contains("YAML-format SerializedFile", errorOutput, "Error message should mention YAML format");
     }
 
     #endregion
