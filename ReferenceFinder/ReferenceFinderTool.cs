@@ -92,6 +92,18 @@ public class ReferenceFinderTool
             return 1;
         }
 
+        // Checked before the output file is opened, so that a wrong id does not truncate existing results.
+        using (var checkObjectCmd = db.CreateCommand())
+        {
+            checkObjectCmd.CommandText = "SELECT EXISTS (SELECT 1 FROM object_view WHERE id = @id)";
+            checkObjectCmd.Parameters.AddWithValue("@id", objectId);
+            if ((long)checkObjectCmd.ExecuteScalar() == 0)
+            {
+                Console.WriteLine($"No object found with id {objectId}!");
+                return 1;
+            }
+        }
+
         objectIds.Add(objectId);
 
         return FindReferences(db, outputFile, objectIds, findAll, toStdout);
@@ -192,6 +204,9 @@ public class ReferenceFinderTool
                 m_Writer.WriteLine();
             }
 
+            // Each object gets its own report: chains and visited objects must not carry over from the previous one.
+            m_Roots.Clear();
+            m_ProcessedObjects.Clear();
             ProcessReferences(objectIds[i], findAll);
 
             command.CommandText = "SELECT asset_name, archive, serialized_file FROM assetbundle_asset_view WHERE id = @id";
