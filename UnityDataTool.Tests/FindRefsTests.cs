@@ -127,6 +127,27 @@ public class FindRefsTests
         Assert.That(output, Does.Contain("Type:           MonoScript"));
     }
 
+    // Each matched object must get the same report as when it is searched on its own. The MonoBehaviour is itself an
+    // asset that references the MonoScript, so chains carried over from one section to the next change the counts.
+    [Test]
+    public async Task FindRefs_ByNameOnly_ReportsEachMatchIndependently()
+    {
+        var (exitCode, output) = await RunFindRefs("-n", "SerializationDemo");
+        Assert.AreEqual(0, exitCode);
+
+        var sections = output.Split(new string('*', 80));
+        Assert.AreEqual(2, sections.Length);
+
+        foreach (var section in sections)
+        {
+            Assert.That(section, Does.Contain("Found 1 reference chain(s)."));
+
+            var id = Regex.Match(section, @"ID:\s+(\d+)").Groups[1].Value;
+            var (_, singleOutput) = await RunFindRefs("-i", id);
+            Assert.AreEqual(singleOutput.Trim(), section.Trim());
+        }
+    }
+
     [Test]
     public async Task FindRefs_ByNameAndType_NarrowsToSingleObject()
     {
@@ -221,6 +242,20 @@ public class FindRefsTests
 
         Assert.AreNotEqual(0, exitCode);
         Assert.That(output, Does.Contain("No object found!"));
+    }
+
+    [Test]
+    public async Task FindRefs_NonExistentObjectId_ReportsNotFoundAndKeepsOutputFile()
+    {
+        var outputFile = Path.Combine(m_WorkFolder, "previous_references.txt");
+        File.WriteAllText(outputFile, "previous results");
+
+        var (exitCode, output) = await ConsoleTestHelper.RunCapturingStdOut(
+            new[] { "find-refs", m_DatabasePath, "-i", "999999", "-o", outputFile });
+
+        Assert.AreNotEqual(0, exitCode);
+        Assert.That(output, Does.Contain("No object found with id 999999!"));
+        Assert.AreEqual("previous results", File.ReadAllText(outputFile));
     }
 
     [Test]
